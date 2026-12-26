@@ -152,6 +152,18 @@
   // ---------- 선수 ----------
   let sel = null;
   const AXES = ['스피드', '슈팅', '패스', '드리블', '수비'];
+  // 주 자리(pos 첫 번째)로 묶는다
+  const GROUPS = [['골키퍼', ['GK']], ['수비', ['CB', 'LB', 'RB']], ['미드필더', ['DM', 'CM', 'AM']], ['공격', ['LW', 'ST', 'RW']]];
+  const POSNAME = { GK: '골키퍼', CB: '센터백', LB: '왼쪽 풀백', RB: '오른쪽 풀백', DM: '수비형 미드', CM: '중앙 미드', AM: '공격형 미드', LW: '왼쪽 윙', ST: '스트라이커', RW: '오른쪽 윙' };
+  function squadBoard(all) {
+    const card = x => `<button class="pcard" data-p="${x.id}" aria-pressed="${x.id === sel}"><canvas class="dot" data-pid="${x.id}"></canvas><div>${esc(x.name)}</div><small>${x.pos.slice(1).join('·') ? '+' + x.pos.slice(1).join('·') : '&nbsp;'}</small></button>`;
+    const block = (title, list) => list.length ? `<h4>${title} <span class="muted">${list.length}</span></h4><div class="grid">${list.map(card).join('')}</div>` : '';
+    return GROUPS.map(([g, keys]) => {
+      const n = all.filter(x => keys.includes(x.pos[0])).length;
+      return n ? `<h3>${g} ${n}명</h3>${keys.map(k => block(POSNAME[k], all.filter(x => x.pos[0] === k))).join('')}` : '';
+    }).join('') + block('자리 미정', all.filter(x => !POSNAME[x.pos[0]]));
+  }
+  const showPlayer = () => document.getElementById('player').scrollIntoView();
   function squad() {
     const all = players(), max = Math.max(1, ...all.map(p => p.total));
     const p = all.find(x => x.id === sel) || all[0];
@@ -159,7 +171,10 @@
     const c = charOf(p), st = S.stats[p.id] || {};
     const vals = () => [...AXES.map(a => (S.stats[p.id] || {})[a] ?? null), Math.max(0, Math.round(p.total / max * 99))];
     view.innerHTML = `
-    <section class="card"><h2>${esc(p.name)} <span class="muted">${esc(p.role)}</span></h2>
+    <section class="card"><h2>스쿼드 ${all.length}명</h2>
+      <p class="muted">주 자리별로 묶었어요. +표시는 같이 볼 수 있는 자리. 선수를 누르면 아래에 카드가 나와요.</p>
+      ${squadBoard(all)}</section>
+    <section class="card" id="player"><h2>${esc(p.name)} <span class="muted">${esc(p.role)}</span></h2>
       <div class="two"><div style="text-align:center"><canvas class="dot" id="me" style="width:128px;height:160px"></canvas><div>No.${esc(c.num)} · ${p.pos.join('·') || '자리 미정'}</div><div class="muted">${esc(p.foot)}</div></div>
       <div>
         <label>머리 모양<select data-c="style">${Pixel.STYLES.map((s, i) => `<option value="${i}"${i == c.style ? ' selected' : ''}>${s}</option>`).join('')}</select></label>
@@ -172,8 +187,7 @@
       ${AXES.map(a => `<label>${a} <b id="v-${a}">${st[a] ?? '평가 전'}</b><input type="range" min="1" max="99" value="${st[a] ?? 50}" data-s="${a}"></label>`).join('')}
       <button class="btn" id="card">내 선수 카드 보내기</button>
     </section>
-    <section class="card"><h2>전체 선수 ${all.length}명</h2>
-      <div class="grid">${all.map(x => `<button class="pcard" data-p="${x.id}" aria-pressed="${x.id === sel}"><canvas class="dot" data-pid="${x.id}"></canvas><div>${esc(x.name)}</div><small>${x.pos.slice(0, 2).join('·') || '-'}</small></button>`).join('')}</div>
+    <section class="card"><h2>선수 추가</h2>
       <label>새 선수 이름<input id="nn" maxlength="12"></label>
       <label>자리<select id="np">${options(['ST', 'LW', 'RW', 'AM', 'CM', 'DM', 'CB', 'LB', 'RB', 'GK'])}</select></label>
       <button class="btn" id="add">선수 추가</button>
@@ -190,10 +204,10 @@
     };
     view.onclick = e => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.p) { sel = b.dataset.p; squad(); scrollTo(0, 0); }
+      if (b.dataset.p) { sel = b.dataset.p; squad(); showPlayer(); }
       else if (b.id === 'add') {
         const name = $('#nn').value.trim(); if (!name) return toast('이름을 적어 주세요');
-        const id = 'x' + Date.now(); S.extra.push({ id, name, role: '', foot: '', pos: [$('#np').value], base: 0, games: 0 }); save(); sel = id; squad(); scrollTo(0, 0);
+        const id = 'x' + Date.now(); S.extra.push({ id, name, role: '', foot: '', pos: [$('#np').value], base: 0, games: 0 }); save(); sel = id; squad(); showPlayer();
       } else if (b.id === 'card') {
         const cv = document.createElement('canvas'); cv.width = 400; cv.height = 560;
         const g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
@@ -208,6 +222,8 @@
   }
 
   // ---------- 기록 ----------
+  const OURS = ['4-2-3-1', '4-2-3-1 (파브레가스식)', '4-1-2-1-2', '4-3-3', '4-3-3 지역방어', '4-4-2', '3-5-2', '3-4-3', '5-3-2', '기타'];
+  const THEIRS = ['모름', '4-4-2', '4-3-3', '4-2-3-1', '4-1-2-1-2', '3-5-2', '3-4-3', '5-3-2', '기타'];
   function records() {
     const ms = [...S.matches].sort((a, b) => b.date.localeCompare(a.date));
     const n = r => ms.filter(m => Math.sign(m.us - m.them) === r).length;
@@ -219,18 +235,28 @@
       <div class="two"><label>날짜<input type="date" id="md" value="${new Date().toLocaleDateString('sv')}"></label><label>상대<input id="mo" maxlength="20"></label>
       <label>우리 골<input type="number" id="mu" min="0" value="0"></label><label>상대 골<input type="number" id="mt" min="0" value="0"></label></div>
       <label>득점자 (한 골에 한 번씩, 쉼표로)<input id="ms" placeholder="번개, 번개, 치타"></label>
-      <label>메모<input id="mm" maxlength="80" placeholder="잘 된 것, 고칠 것"></label>
+      <label>눌러서 득점자 넣기<select id="pick"><option value="">선수 고르기</option>${options(players().map(p => p.name).sort((a, b) => a.localeCompare(b, 'ko')))}</select></label>
+      <div class="two"><label>우리 전술<select id="mtac"><option value="">안 적음</option>${options(OURS)}</select></label>
+      <label>상대 포메이션<select id="mof">${options(THEIRS)}</select></label></div>
+      <label>상대는 어땠나<textarea id="mon" rows="3" maxlength="300" placeholder="예) 왼쪽 윙이 빠름, 후반에 롱볼로 바꿈"></textarea></label>
+      <label>우리 메모<textarea id="mm" rows="3" maxlength="300" placeholder="잘 된 것, 고칠 것"></textarea></label>
       <button class="btn wide" id="save">기록 저장</button></section>
     <section class="card"><h2>앱에 쌓은 기록 <span class="tag">${n(1)}승 ${n(0)}무 ${n(-1)}패</span></h2>
-      ${ms.map(m => `<div class="row"><div class="grow"><b>${esc(m.date)} vs ${esc(m.opp)}</b><br><span class="muted">${esc([m.scorers, m.memo].filter(Boolean).join(' · '))}</span></div><span class="big">${m.us}:${m.them}</span><button class="chip" data-del="${m.id}" aria-label="지우기">×</button></div>`).join('') || '<p class="muted">아직 없어요.</p>'}
+      ${ms.map(m => `<div class="row"><div class="grow"><b>${esc(m.date)} vs ${esc(m.opp)}</b>${[['득점', m.scorers], ['우리 전술', m.tac], ['상대', [m.oform === '모름' ? '' : m.oform, m.oppNote].filter(Boolean).join(' · ')], ['메모', m.memo]].filter(x => x[1]).map(([k, v]) => `<br><span class="muted">${k}: ${esc(v)}</span>`).join('')}</div><span class="big">${m.us}:${m.them}</span><button class="chip" data-del="${m.id}" aria-label="지우기">×</button></div>`).join('') || '<p class="muted">아직 없어요.</p>'}
       ${Object.keys(goals).length ? `<h3>득점 순위</h3>${Object.entries(goals).sort((a, b) => b[1] - a[1]).map(([k, v], i) => `<div class="row"><span class="grow">${i + 1}. ${esc(k)}</span>${v}골</div>`).join('')}` : ''}
     </section>`;
-    view.onchange = view.oninput = null;
+    view.oninput = null;
+    view.onchange = e => {
+      if (e.target.id !== 'pick' || !e.target.value) return;
+      const f = $('#ms'); f.value = [f.value.trim().replace(/,$/, ''), e.target.value].filter(Boolean).join(', ');
+      $('#mu').value = Math.max(+$('#mu').value || 0, f.value.split(',').filter(x => x.trim()).length);
+      e.target.value = '';
+    };
     view.onclick = e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.id === 'save') {
         const opp = $('#mo').value.trim(); if (!opp || !$('#md').value) return toast('날짜와 상대를 적어 주세요');
-        S.matches.push({ id: Date.now(), date: $('#md').value, opp, us: +$('#mu').value || 0, them: +$('#mt').value || 0, scorers: $('#ms').value.trim(), memo: $('#mm').value.trim() });
+        S.matches.push({ id: Date.now(), date: $('#md').value, opp, us: +$('#mu').value || 0, them: +$('#mt').value || 0, scorers: $('#ms').value.trim(), memo: $('#mm').value.trim(), tac: $('#mtac').value, oform: $('#mof').value, oppNote: $('#mon').value.trim() });
         save(); records(); toast('저장했어요');
       } else if (b.dataset.del && confirm('이 경기 기록을 지울까요?')) { S.matches = S.matches.filter(m => m.id != b.dataset.del); save(); records(); }
     };

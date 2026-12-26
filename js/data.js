@@ -8,8 +8,7 @@ window.BUPAM={
    "foot": "왼발",
    "pos": [
     "CM",
-    "DM",
-    "ST"
+    "DM"
    ],
    "base": 6.5,
    "games": 2
@@ -44,8 +43,8 @@ window.BUPAM={
    "role": "",
    "foot": "왼발",
    "pos": [
-    "CM",
-    "DM"
+    "DM",
+    "CM"
    ],
    "base": 19.3,
    "games": 6
@@ -116,8 +115,9 @@ window.BUPAM={
    "role": "",
    "foot": "오른발",
    "pos": [
-    "CM",
-    "ST"
+    "LB",
+    "CB",
+    "CM"
    ],
    "base": 14.7,
    "games": 4
@@ -140,9 +140,8 @@ window.BUPAM={
    "role": "",
    "foot": "오른발",
    "pos": [
-    "RW",
+    "ST",
     "LW",
-    "RB",
     "LB"
    ],
    "base": 15.5,
@@ -177,8 +176,8 @@ window.BUPAM={
    "role": "",
    "foot": "오른발",
    "pos": [
-    "RW",
     "LW",
+    "RW",
     "RB"
    ],
    "base": 12.0,
@@ -215,7 +214,9 @@ window.BUPAM={
    "foot": "왼발",
    "pos": [
     "DM",
-    "LB"
+    "CM",
+    "LB",
+    "CB"
    ],
    "base": 4.2,
    "games": 0
@@ -251,7 +252,7 @@ window.BUPAM={
    "role": "",
    "foot": "",
    "pos": [
-    "LB",
+    "CB",
     "RB"
    ],
    "base": 7.0,
@@ -272,9 +273,9 @@ window.BUPAM={
    "role": "",
    "foot": "왼발",
    "pos": [
+    "CB",
     "LB",
-    "LW",
-    "CM"
+    "AM"
    ],
    "base": 14.8,
    "games": 4
@@ -298,7 +299,7 @@ window.BUPAM={
    "foot": "오른발",
    "pos": [
     "RW",
-    "LW"
+    "ST"
    ],
    "base": 7.5,
    "games": 1
@@ -343,7 +344,10 @@ window.BUPAM={
    "role": "",
    "foot": "",
    "pos": [
-    "CM"
+    "CB",
+    "ST",
+    "DM",
+    "AM"
    ],
    "base": 10.0,
    "games": 4
@@ -395,6 +399,17 @@ window.BUPAM={
    "games": 5
   },
   {
+   "id": "판다",
+   "name": "판다",
+   "role": "",
+   "foot": "",
+   "pos": [
+    "GK"
+   ],
+   "base": 0,
+   "games": 0
+  },
+  {
    "id": "펭귄",
    "name": "펭귄",
    "role": "",
@@ -412,7 +427,8 @@ window.BUPAM={
    "role": "",
    "foot": "",
    "pos": [
-    "RB"
+    "RB",
+    "LB"
    ],
    "base": 6.0,
    "games": 2
