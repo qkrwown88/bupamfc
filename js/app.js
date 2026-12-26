@@ -1,4 +1,4 @@
-// 화면 5개. 고친 내용은 이 기기(localStorage)에 저장, '백업'으로 옮긴다.
+// 화면 6개. 고친 내용은 이 기기(localStorage)에 저장, '백업'으로 옮긴다.
 (() => {
   const $ = s => document.querySelector(s);
   const view = $('#view');
@@ -16,7 +16,7 @@
     const el = document.getElementById('syncState'); if (el) el.textContent = Sync.label();
     // 글을 쓰는 중이면 화면은 그대로 두고 다음에 그린다
     const typing = document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
-    if (changed && !typing && current !== 'tactics') { const y = scrollY; go(current); scrollTo(0, y); }
+    if (changed && !typing && !dragging && current !== 'tactics') { const y = scrollY; go(current); scrollTo(0, y); }
   }
   let current = 'coach';
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -62,8 +62,6 @@
   // ---------- 수석코치 ----------
   const q = { opp: '모름', traits: [], weather: '맑음', pitch: '인조잔디(보통)', score: '경기 전·동점' };
   function coach() {
-    const all = players();
-    const present = new Set(S.present || all.filter(p => p.total > 0).map(p => p.id));
     view.innerHTML = `
     <section class="card"><h2>상대와 오늘 조건</h2>
       <div class="two">
@@ -74,38 +72,101 @@
       </div>
       <label>상대 특징 (여러 개)</label>
       <div class="chips">${Object.entries(Coach.TRAITS).map(([k, v]) => `<button class="chip" data-trait="${k}" aria-pressed="${q.traits.includes(k)}">${v[0]}</button>`).join('')}</div>
-      <details><summary>오늘 온 사람 <b id="cnt">${present.size}</b>명 (눌러서 고치기)</summary>
-        <div class="chips">${all.map(p => `<button class="chip" data-here="${p.id}" aria-pressed="${present.has(p.id)}">${esc(p.name)}</button>`).join('')}</div>
-        <button class="btn alt" id="none">모두 해제</button>
-      </details>
     </section>
     <div id="advice"></div>`;
     const draw = () => {
-      const a = Coach.advise(q), qs = Coach.quarters(a.form, all.filter(p => present.has(p.id)));
+      const a = Coach.advise(q);
       const list = x => `<ul>${x.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`;
       $('#advice').innerHTML = `
       <section class="card"><h2>수석코치 추천</h2><div class="big">${a.form}</div><p>${esc(a.why)}</p>
-        <h3>⚔ 공격</h3>${list(a.att)}<h3>🛡 수비</h3>${list(a.def)}<h3>🌦 오늘 조건</h3>${list(a.extra)}</section>
-      <section class="card"><h2>👟 축구화</h2><div class="big">${a.shoe}</div><p>${esc(a.shoeWhy)}</p></section>
-      <section class="card"><h2>1~4쿼터 선발</h2>
-        ${qs.map((x, n) => `<h3>${n + 1}쿼터</h3><canvas class="pitch" id="q${n}"></canvas>`).join('')}
-        <p class="muted">덜 뛴 사람 먼저, 같으면 참여 점수 순이에요. * 표시는 원래 자리가 아닌 선수. 자리는 '스쿼드' 화면에서 확인하세요.</p>
-        <button class="btn" id="sendImg">선발 그림 4장 보내기</button><button class="btn alt" id="copyTxt">글로 복사</button></section>`;
-      qs.forEach((x, n) => drawLineup($('#q' + n), a, x, n + 1));
+        <h3>⚔ 공격</h3>${list(a.att)}<h3>🛡 수비</h3>${list(a.def)}<h3>🌦 오늘 조건</h3>${list(a.extra)}
+        <button class="btn wide" id="toLineup">⚽ 선발 라인업 짜러 가기</button><button class="btn alt" id="copyTxt">조언 글로 복사</button></section>
+      <section class="card"><h2>👟 축구화</h2><div class="big">${a.shoe}</div><p>${esc(a.shoeWhy)}</p></section>`;
       $('#copyTxt').onclick = () => copy([`[부팜FC 수석코치] ${a.form} (상대 ${q.opp} · ${q.weather} · ${q.pitch})`,
-        ...qs.map((x, n) => `${n + 1}쿼터: ` + x.line.map(s => `${s.pos} ${s.p ? s.p.name : '-'}${s.off ? '*' : ''}`).join(' / ') + (x.rest.length ? `\n  쉼: ${x.rest.map(p => p.name).join(', ')}` : '')),
         '공격: ' + a.att.join(' / '), '수비: ' + a.def.join(' / '), '축구화: ' + a.shoe].join('\n'));
-      $('#sendImg').onclick = () => shareAll(qs.map((x, n) => png($('#q' + n), `bupamfc_${n + 1}Q.png`)), `부팜FC ${a.form} 1~4쿼터 선발`);
+      $('#toLineup').onclick = () => { location.hash = 'lineup'; };
     };
     view.onchange = e => { if (e.target.dataset.q) { q[e.target.dataset.q] = e.target.value; draw(); } };
     view.onclick = e => {
+      const b = e.target.closest('button'); if (!b || !b.dataset.trait) return;
+      const i = q.traits.indexOf(b.dataset.trait); i < 0 ? q.traits.push(b.dataset.trait) : q.traits.splice(i, 1); b.setAttribute('aria-pressed', i < 0); draw();
+    };
+    draw();
+  }
+
+  // ---------- 선발 라인업 ----------
+  let quarter = 0, dragging = false, draggedAt = 0, draggedId = '';
+  // 끌기 중에는 화면이 밀리지 않게
+  view.addEventListener('touchmove', e => { if (dragging) e.preventDefault(); }, { passive: false });
+  view.addEventListener('contextmenu', e => { if (e.target.closest('[data-who]')) e.preventDefault(); });
+  function lineupTab() {
+    const all = players();
+    const present = new Set((S.present || []).filter(id => all.some(p => p.id === id)));
+    const byPos = GROUPS.map(([g, keys]) => [g, all.filter(p => keys.includes(p.pos[0]))]).concat([['자리 미정', all.filter(p => !POSNAME[p.pos[0]])]]).filter(x => x[1].length);
+    let a, qs;
+    view.innerHTML = `
+    <div class="lineup">
+      <section class="card" data-drop="out"><h2>선발 라인업</h2>
+        <p class="muted">오늘 온 사람을 누르거나 '오늘 온 사람' 칸·운동장으로 끌어다 놓으세요 (휴대폰은 꾹 눌렀다 끌기). 다시 누르면 빠져요.</p>
+        ${byPos.map(([g, list]) => `<h4>${g}</h4><div class="pool">${list.map(p => `<button class="chip" data-who="${p.id}">${esc(p.name)}</button>`).join('')}</div>`).join('')}
+        <button class="btn alt" id="all">전부 왔어요</button><button class="btn alt" id="none">다 비우기</button></section>
+      <div>
+        <section class="card" data-drop="in"><h2>오늘 온 사람 <span class="tag" id="cnt"></span></h2><div class="chips" id="here"></div></section>
+        <section class="card" data-drop="in">
+          <label>포메이션<select id="form"></select></label>
+          <div class="qtabs">${[0, 1, 2, 3].map(n => `<button class="chip" data-q4="${n}">${n + 1}쿼터</button>`).join('')}</div>
+          <canvas class="pitch" id="board"></canvas>
+          <p class="muted">덜 뛴 사람 먼저, 같으면 참여 점수 순. 이름 옆 숫자는 뛰는 쿼터 수, * 는 원래 자리가 아닌 선수.</p>
+          <button class="btn" id="sendImg">선발 그림 4장 보내기</button><button class="btn alt" id="copyTxt">글로 복사</button></section>
+      </div>
+    </div>`;
+    const formName = () => Coach.FORMS[S.form] ? S.form : Coach.advise(q).form;
+    const draw = () => {
+      a = { form: formName() }; qs = Coach.quarters(a.form, all.filter(p => present.has(p.id)));
+      const times = {}; qs.forEach(x => x.line.forEach(s => s.p && (times[s.p.id] = (times[s.p.id] || 0) + 1)));
+      $('#cnt').textContent = present.size + '명';
+      $('#here').innerHTML = all.filter(p => present.has(p.id)).map(p => `<button class="chip" data-who="${p.id}" aria-pressed="true">${esc(p.name)} <b>${times[p.id] || 0}</b></button>`).join('') || '<span class="muted">아직 없어요. 이름을 골라 주세요.</span>';
+      view.querySelectorAll('.pool [data-who]').forEach(b => b.setAttribute('aria-pressed', present.has(b.dataset.who)));
+      view.querySelectorAll('[data-q4]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.q4 === quarter));
+      $('#form').innerHTML = `<option value="">코치 추천 (${Coach.advise(q).form})</option>` + Object.keys(Coach.FORMS).map(f => `<option value="${f}"${S.form === f ? ' selected' : ''}>${f}</option>`).join('');
+      drawLineup($('#board'), a, qs[quarter], quarter + 1);
+    };
+    const set = (id, on) => { on ? present.add(id) : present.delete(id); S.present = [...present]; keep(); draw(); };
+    view.onchange = e => { if (e.target.id === 'form') { S.form = e.target.value; keep(); draw(); } };
+    view.onclick = e => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.trait) { const i = q.traits.indexOf(b.dataset.trait); i < 0 ? q.traits.push(b.dataset.trait) : q.traits.splice(i, 1); b.setAttribute('aria-pressed', i < 0); draw(); }
-      else if (b.dataset.here || b.id === 'none') {
-        if (b.id === 'none') { present.clear(); view.querySelectorAll('[data-here]').forEach(x => x.setAttribute('aria-pressed', false)); }
-        else { const id = b.dataset.here; present.has(id) ? present.delete(id) : present.add(id); b.setAttribute('aria-pressed', present.has(id)); }
-        S.present = [...present]; save(); $('#cnt').textContent = present.size; draw();
+      if (b.dataset.who) { if (b.dataset.who !== draggedId || Date.now() - draggedAt > 400) set(b.dataset.who, !present.has(b.dataset.who)); }
+      else if (b.dataset.q4) { quarter = +b.dataset.q4; draw(); }
+      else if (b.id === 'all' || b.id === 'none') { present.clear(); if (b.id === 'all') all.forEach(p => present.add(p.id)); S.present = [...present]; keep(); draw(); }
+      else if (b.id === 'copyTxt') copy([`[부팜FC 선발] ${a.form}`, ...qs.map((x, n) => `${n + 1}쿼터: ` + x.line.map(s => `${s.pos} ${s.p ? s.p.name : '-'}${s.off ? '*' : ''}`).join(' / ') + (x.rest.length ? `\n  쉼: ${x.rest.map(p => p.name).join(', ')}` : ''))].join('\n'));
+      else if (b.id === 'sendImg') {
+        if (!present.size) return toast('오늘 온 사람을 먼저 골라 주세요');
+        shareAll(qs.map((x, n) => { const cv = document.createElement('canvas'); drawLineup(cv, a, x, n + 1); return png(cv, `bupamfc_${n + 1}Q.png`); }), `부팜FC ${a.form} 1~4쿼터 선발`);
       }
+    };
+    view.onpointerdown = e => {
+      const chip = e.target.closest('[data-who]'); if (!chip || e.button) return;
+      const touch = e.pointerType === 'touch', x0 = e.clientX, y0 = e.clientY;
+      let ghost = null, moved = false;
+      const place = (x, y) => { ghost.style.left = x + 'px'; ghost.style.top = y + 'px'; };
+      const start = (x, y) => { dragging = true; ghost = chip.cloneNode(true); ghost.className = 'chip ghost'; document.body.append(ghost); place(x, y); if (navigator.vibrate) navigator.vibrate(15); };
+      const hold = touch ? setTimeout(() => start(x0, y0), 250) : 0;
+      const move = ev => {
+        const far = Math.hypot(ev.clientX - x0, ev.clientY - y0) > 8;
+        if (!ghost) { if (far) touch ? end() : start(ev.clientX, ev.clientY); return; }
+        moved = moved || far; place(ev.clientX, ev.clientY);
+        if (ev.clientY < 70) scrollBy(0, -14); else if (ev.clientY > innerHeight - 120) scrollBy(0, 14);
+      };
+      const end = ev => {
+        clearTimeout(hold); removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', end);
+        if (!ghost) return;
+        ghost.remove(); ghost = null; dragging = false;
+        if (!moved || !ev || ev.type !== 'pointerup') return;
+        draggedAt = Date.now(); draggedId = chip.dataset.who;
+        const zone = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('[data-drop]');
+        if (zone) set(chip.dataset.who, zone.dataset.drop === 'in');
+      };
+      addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end);
     };
     draw();
   }
@@ -348,10 +409,11 @@
     };
   }
 
-  const TABS = { coach, tactics, squad, records, points };
+  const TABS = { coach, lineup: lineupTab, tactics, squad, records, points };
   function go(tab) {
     current = tab;
-    view.onclick = view.onchange = view.oninput = null;
+    view.onclick = view.onchange = view.oninput = view.onpointerdown = null;
+    document.body.dataset.tab = tab;
     document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false'));
     TABS[tab](); scrollTo(0, 0);
   }

@@ -82,8 +82,13 @@ window.Coach = (() => {
     const fair = (a, b) => (played[a.id] || 0) - (played[b.id] || 0) || b.total - a.total;
     return [0, 1, 2, 3].map(q => {
       const gk = keepers.length ? keepers[q % keepers.length] : null;
-      const field = players.filter(p => !keepers.includes(p)).sort(fair).slice(0, gk ? 10 : 11);
+      const need = gk ? 10 : 11, field = players.filter(p => !keepers.includes(p)).sort(fair).slice(0, need);
+      // 사람이 모자라면 쉬는 키퍼도 필드에서 뛴다
+      field.push(...keepers.filter(p => p !== gk).sort(fair).slice(0, need - field.length));
       const line = lineup(form, gk ? [gk, ...field] : field);
+      const at = gk ? line.findIndex(s => s.p === gk) : 0;
+      if (at > 0) [line[0].p, line[at].p, line[at].off] = [gk, line[0].p, true];
+      if (gk) line[0].off = false;
       line.forEach(s => { if (s.p) played[s.p.id] = (played[s.p.id] || 0) + 1; });
       const on = new Set(line.map(s => s.p && s.p.id));
       return { line, rest: players.filter(p => !on.has(p.id)) };
