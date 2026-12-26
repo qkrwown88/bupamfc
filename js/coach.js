@@ -76,5 +76,18 @@ window.Coach = (() => {
       if (out[a] && out[b] && cost(out[b], slots[a][0]) + cost(out[a], slots[b][0]) < cost(out[a], slots[a][0]) + cost(out[b], slots[b][0])) [out[a], out[b]] = [out[b], out[a]];
     return slots.map((s, i) => ({ pos: s[0], x: s[1], y: s[2], p: out[i], off: out[i] ? cost(out[i], s[0]) >= 6 : false }));
   }
-  return { FORMS, OPP, TRAITS, WEATHER, PITCH, SCORE, advise, lineup };
+  // 1~4쿼터: 적게 뛴 사람 먼저, 같으면 참여 점수 순. 키퍼는 온 키퍼끼리 번갈아
+  function quarters(form, players) {
+    const played = {}, keepers = players.filter(p => p.pos[0] === 'GK');
+    const fair = (a, b) => (played[a.id] || 0) - (played[b.id] || 0) || b.total - a.total;
+    return [0, 1, 2, 3].map(q => {
+      const gk = keepers.length ? keepers[q % keepers.length] : null;
+      const field = players.filter(p => !keepers.includes(p)).sort(fair).slice(0, gk ? 10 : 11);
+      const line = lineup(form, gk ? [gk, ...field] : field);
+      line.forEach(s => { if (s.p) played[s.p.id] = (played[s.p.id] || 0) + 1; });
+      const on = new Set(line.map(s => s.p && s.p.id));
+      return { line, rest: players.filter(p => !on.has(p.id)) };
+    });
+  }
+  return { FORMS, OPP, TRAITS, WEATHER, PITCH, SCORE, advise, lineup, quarters };
 })();

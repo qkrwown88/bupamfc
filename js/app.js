@@ -3,7 +3,7 @@
   const $ = s => document.querySelector(s);
   const view = $('#view');
   const KEY = 'bupamfc-v1';
-  const blank = () => ({ chars: {}, stats: {}, logs: [], matches: [], extra: [], present: null });
+  const blank = () => ({ chars: {}, stats: {}, logs: [], matches: [], extra: [], names: {}, present: null });
   let S = blank();
   try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('저장 공간이 막혀 있어요'); } };
@@ -29,13 +29,22 @@
   function players() {
     return [...BUPAM.players, ...S.extra].map((p, i) => {
       const logs = S.logs.filter(l => l.pid === p.id);
-      return { ...p, i, total: round(p.base + logs.reduce((a, l) => a + l.v, 0)), games: p.games + logs.filter(l => l.rule === '경기 참가').length };
+      return { ...p, name: S.names[p.id]?.n || p.name, i, total: round(p.base + logs.reduce((a, l) => a + l.v, 0)), games: p.games + logs.filter(l => l.rule === '경기 참가').length };
     });
   }
   const charOf = p => ({ ...Pixel.defaults(p, p.i), ...S.chars[p.id] });
   const paint = root => root.querySelectorAll('canvas[data-pid]').forEach(cv => { const p = players().find(x => x.id === cv.dataset.pid); Pixel.draw(cv, charOf(p)); });
   const options = (list, cur) => list.map(v => `<option${v === cur ? ' selected' : ''}>${esc(v)}</option>`).join('');
 
+  async function shareAll(files, text) {
+    if (navigator.canShare && navigator.canShare({ files })) {
+      try { await navigator.share({ files, text }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    }
+    files.forEach((f, i) => setTimeout(() => { const l = document.createElement('a'); l.href = URL.createObjectURL(f); l.download = f.name; l.click(); setTimeout(() => URL.revokeObjectURL(l.href), 5000); }, i * 400));
+    toast(`그림 ${files.length}장을 내려받았어요. 카톡에 올려 주세요`);
+  }
+  // 공유창은 '방금 누른' 동작에서만 열려서, 기다림 없이 바로 파일로 바꾼다
+  const png = (cv, name) => new File([Uint8Array.from(atob(cv.toDataURL('image/png').split(',')[1]), c => c.charCodeAt(0))], name, { type: 'image/png' });
   async function share(blob, name, text) {
     const file = new File([blob], name, { type: blob.type });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -72,20 +81,21 @@
     </section>
     <div id="advice"></div>`;
     const draw = () => {
-      const a = Coach.advise(q), line = Coach.lineup(a.form, all.filter(p => present.has(p.id)));
+      const a = Coach.advise(q), qs = Coach.quarters(a.form, all.filter(p => present.has(p.id)));
       const list = x => `<ul>${x.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`;
       $('#advice').innerHTML = `
       <section class="card"><h2>수석코치 추천</h2><div class="big">${a.form}</div><p>${esc(a.why)}</p>
         <h3>⚔ 공격</h3>${list(a.att)}<h3>🛡 수비</h3>${list(a.def)}<h3>🌦 오늘 조건</h3>${list(a.extra)}</section>
       <section class="card"><h2>👟 축구화</h2><div class="big">${a.shoe}</div><p>${esc(a.shoeWhy)}</p></section>
-      <section class="card"><h2>선발 (참여 점수 우선)</h2><canvas class="pitch" id="lineup"></canvas>
-        <p class="muted">* 표시는 원래 자리가 아닌 선수예요. 선수 자리 정보는 '선수' 화면에서 확인하세요.</p>
-        <button class="btn" id="sendImg">선발 그림 보내기</button><button class="btn alt" id="copyTxt">글로 복사</button></section>`;
-      drawLineup($('#lineup'), a, line);
+      <section class="card"><h2>1~4쿼터 선발</h2>
+        ${qs.map((x, n) => `<h3>${n + 1}쿼터</h3><canvas class="pitch" id="q${n}"></canvas>`).join('')}
+        <p class="muted">덜 뛴 사람 먼저, 같으면 참여 점수 순이에요. * 표시는 원래 자리가 아닌 선수. 자리는 '스쿼드' 화면에서 확인하세요.</p>
+        <button class="btn" id="sendImg">선발 그림 4장 보내기</button><button class="btn alt" id="copyTxt">글로 복사</button></section>`;
+      qs.forEach((x, n) => drawLineup($('#q' + n), a, x, n + 1));
       $('#copyTxt').onclick = () => copy([`[부팜FC 수석코치] ${a.form} (상대 ${q.opp} · ${q.weather} · ${q.pitch})`,
-        line.map(s => `${s.pos} ${s.p ? s.p.name : '-'}${s.off ? '*' : ''}`).join(' / '),
+        ...qs.map((x, n) => `${n + 1}쿼터: ` + x.line.map(s => `${s.pos} ${s.p ? s.p.name : '-'}${s.off ? '*' : ''}`).join(' / ') + (x.rest.length ? `\n  쉼: ${x.rest.map(p => p.name).join(', ')}` : '')),
         '공격: ' + a.att.join(' / '), '수비: ' + a.def.join(' / '), '축구화: ' + a.shoe].join('\n'));
-      $('#sendImg').onclick = () => $('#lineup').toBlob(b => share(b, 'bupamfc_lineup.png', `부팜FC ${a.form}`));
+      $('#sendImg').onclick = () => shareAll(qs.map((x, n) => png($('#q' + n), `bupamfc_${n + 1}Q.png`)), `부팜FC ${a.form} 1~4쿼터 선발`);
     };
     view.onchange = e => { if (e.target.dataset.q) { q[e.target.dataset.q] = e.target.value; draw(); } };
     view.onclick = e => {
@@ -99,8 +109,9 @@
     };
     draw();
   }
-  function drawLineup(cv, a, line) {
-    cv.width = 600; cv.height = 800;
+  function drawLineup(cv, a, quarter, no) {
+    const { line, rest } = quarter;
+    cv.width = 600; cv.height = 890;
     const g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
     for (let i = 0; i < 10; i++) { g.fillStyle = i % 2 ? '#2f9e76' : '#2a916c'; g.fillRect(0, i * 80, 600, 80); }
     g.strokeStyle = '#e8fff8'; g.lineWidth = 3;
@@ -108,13 +119,21 @@
     g.strokeRect(150, 50, 300, 110); g.strokeRect(150, 680, 300, 110);
     g.fillStyle = '#12332c'; g.fillRect(0, 0, 600, 40);
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#5ff0cc'; g.font = 'bold 22px Galmuri11, sans-serif';
-    g.fillText(`부팜 FC  ${a.form}  ·  ${q.weather}`, 300, 21);
+    g.fillText(`부팜 FC  ${no}쿼터  ·  ${a.form}  ·  ${q.weather}`, 300, 21);
     for (const s of line) {
       const x = s.x * 6, y = 40 + s.y * 7.5;
       if (s.p) { const d = document.createElement('canvas'); Pixel.draw(d, charOf(s.p)); g.drawImage(d, x - 32, y - 56, 64, 80); }
       g.fillStyle = '#12332c'; g.fillRect(x - 46, y + 26, 92, 24);
       g.fillStyle = '#fff'; g.font = '15px Galmuri11, sans-serif'; g.fillText(`${s.pos} ${s.p ? s.p.name : '빈자리'}${s.off ? '*' : ''}`, x, y + 39);
     }
+    // 아래 칸: 쉬는 사람
+    g.fillStyle = '#12332c'; g.fillRect(0, 800, 600, 90);
+    g.fillStyle = '#fff'; g.font = '15px Galmuri11, sans-serif';
+    const rows = ['']; (rest.length ? '쉼: ' + rest.map(p => p.name).join(', ') : '쉬는 사람 없음').split(' ').forEach(w => {
+      const t = (rows[rows.length - 1] + ' ' + w).trim();
+      g.measureText(t).width > 570 ? rows.push(w) : rows[rows.length - 1] = t;
+    });
+    rows.slice(0, 4).forEach((t, i) => g.fillText(i === 3 && rows.length > 4 ? t + ' …' : t, 300, 816 + i * 20));
   }
 
   // ---------- 전술 GIF ----------
@@ -172,6 +191,7 @@
     const vals = () => [...AXES.map(a => (S.stats[p.id] || {})[a] ?? null), Math.max(0, Math.round(p.total / max * 99))];
     view.innerHTML = `
     <section class="card"><h2>스쿼드 ${all.length}명</h2>
+      ${Sync.on() && !Sync.code() ? '<p>지금은 별명이에요. 팀 코드를 연결하면 실명으로 보여요.</p><button class="btn" id="toPoints">팀 코드 넣으러 가기</button>' : ''}
       <p class="muted">주 자리별로 묶었어요. +표시는 같이 볼 수 있는 자리. 선수를 누르면 아래에 카드가 나와요.</p>
       ${squadBoard(all)}</section>
     <section class="card" id="player"><h2>${esc(p.name)} <span class="muted">${esc(p.role)}</span></h2>
@@ -204,7 +224,8 @@
     };
     view.onclick = e => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.p) { sel = b.dataset.p; squad(); showPlayer(); }
+      if (b.id === 'toPoints') location.hash = 'points';
+      else if (b.dataset.p) { sel = b.dataset.p; squad(); showPlayer(); }
       else if (b.id === 'add') {
         const name = $('#nn').value.trim(); if (!name) return toast('이름을 적어 주세요');
         const id = 'x' + Date.now(); S.extra.push({ id, name, role: '', foot: '', pos: [$('#np').value], base: 0, games: 0 }); save(); sel = id; squad(); showPlayer();
@@ -316,7 +337,7 @@
         toast(ok ? '연결했어요' : Sync.label() === '팀 코드가 맞지 않아요' || !Sync.code() ? '연결하지 못했어요. 코드와 인터넷을 확인해 주세요' : Sync.label());
         points(); return;
       }
-      if (b.id === 'leave') { if (confirm('이 기기의 연결을 끊을까요? 팀 기록은 그대로 남아요.')) { Sync.disconnect(); points(); } return; }
+      if (b.id === 'leave') { if (confirm('이 기기의 연결을 끊을까요? 팀 기록은 그대로 남아요.')) { Sync.disconnect(); S.names = {}; keep(); points(); } return; }
       if (b.dataset.pick) { picked.has(b.dataset.pick) ? picked.delete(b.dataset.pick) : picked.add(b.dataset.pick); b.setAttribute('aria-pressed', picked.has(b.dataset.pick)); }
       else if (b.id === 'give') {
         if (!picked.size) return toast('사람을 먼저 골라 주세요');
