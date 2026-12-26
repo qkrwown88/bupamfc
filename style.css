@@ -53,3 +53,8 @@ nav button[aria-current=page]{background:var(--mint)}
   body[data-tab=lineup] main{max-width:1040px}
   .lineup{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
 }
+/* 가능 포지션 창 */
+dialog{border:3px solid var(--ink);box-shadow:4px 4px 0 var(--mint-d);padding:12px;width:min(360px,92vw);max-height:90vh;overflow:auto;color:var(--ink);line-height:1.6}
+dialog::backdrop{background:rgba(18,51,44,.55)}
+.posgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:var(--mint-l);padding:8px;border:2px solid var(--ink)}
+.posgrid .chip{padding:8px 2px;font-size:12px}
