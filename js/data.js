@@ -2,18 +2,6 @@ window.BUPAM={
  "asOf": "2025-11-30",
  "players": [
   {
-   "name": "강자성",
-   "id": "다람쥐",
-   "role": "",
-   "foot": "오른발",
-   "pos": [
-    "CB",
-    "ST"
-   ],
-   "base": 8.5,
-   "games": 2
-  },
-  {
    "name": "권혁",
    "id": "상어",
    "role": "",
@@ -37,15 +25,6 @@ window.BUPAM={
    ],
    "base": 15.5,
    "games": 6
-  },
-  {
-   "name": "김기태",
-   "id": "수박",
-   "role": "",
-   "foot": "",
-   "pos": [],
-   "base": 0.0,
-   "games": 0
   },
   {
    "name": "김대영",
@@ -108,15 +87,6 @@ window.BUPAM={
    ],
    "base": 12.5,
    "games": 5
-  },
-  {
-   "name": "김한울",
-   "id": "현무",
-   "role": "",
-   "foot": "",
-   "pos": [],
-   "base": 0.0,
-   "games": 0
   },
   {
    "name": "김현태",
@@ -207,18 +177,6 @@ window.BUPAM={
    "games": 4
   },
   {
-   "name": "박희찬",
-   "id": "두더지",
-   "role": "",
-   "foot": "오른발",
-   "pos": [
-    "LB",
-    "RB"
-   ],
-   "base": 7.0,
-   "games": 1
-  },
-  {
    "name": "신필수",
    "id": "펭귄",
    "role": "",
@@ -228,18 +186,6 @@ window.BUPAM={
     "LW"
    ],
    "base": 4.5,
-   "games": 0
-  },
-  {
-   "name": "오승택",
-   "id": "코뿔소",
-   "role": "",
-   "foot": "",
-   "pos": [
-    "CM",
-    "CB"
-   ],
-   "base": 2.5,
    "games": 0
   },
   {
@@ -265,18 +211,6 @@ window.BUPAM={
     "RW"
    ],
    "base": 0,
-   "games": 0
-  },
-  {
-   "name": "유재훈",
-   "id": "레몬",
-   "role": "",
-   "foot": "오른발",
-   "pos": [
-    "RB",
-    "CB"
-   ],
-   "base": 1.5,
    "games": 0
   },
   {
@@ -356,17 +290,6 @@ window.BUPAM={
    "games": 0
   },
   {
-   "name": "임중식",
-   "id": "키위",
-   "role": "",
-   "foot": "",
-   "pos": [
-    "RB"
-   ],
-   "base": 1.0,
-   "games": 0
-  },
-  {
    "name": "장진권",
    "id": "옥수수",
    "role": "",
@@ -404,26 +327,6 @@ window.BUPAM={
    "games": 2
   },
   {
-   "name": "최동엽",
-   "id": "천둥",
-   "role": "",
-   "foot": "",
-   "pos": [],
-   "base": 3.0,
-   "games": 0
-  },
-  {
-   "name": "최명식",
-   "id": "캥거루",
-   "role": "",
-   "foot": "",
-   "pos": [
-    "ST"
-   ],
-   "base": 0.0,
-   "games": 0
-  },
-  {
    "name": "최성진",
    "id": "민트초코",
    "role": "",
@@ -433,18 +336,6 @@ window.BUPAM={
    ],
    "base": 6.7,
    "games": 2
-  },
-  {
-   "name": "최용희",
-   "id": "파도",
-   "role": "",
-   "foot": "오른발",
-   "pos": [
-    "CB",
-    "DM"
-   ],
-   "base": 14.5,
-   "games": 5
   },
   {
    "name": "최진욱",

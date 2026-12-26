@@ -2,7 +2,8 @@
 // 팀 코드는 각자 기기에만 저장돼요. 코드가 틀리면 저장소가 읽기·쓰기를 모두 거절해요.
 window.Sync = (() => {
   const CODE = 'bupamfc-code', QUEUE = 'bupamfc-queue', SHADOW = 'bupamfc-shadow';
-  const KINDS = ['logs', 'matches', 'extra', 'chars', 'stats', 'names'];
+  const KINDS = ['logs', 'matches', 'extra', 'chars', 'stats', 'names', 'pos'];
+  const MAPS = ['chars', 'stats', 'names', 'pos'];
   const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
   const write = (k, v) => localStorage.setItem(k, JSON.stringify(v));
   let status = '', busy = null;
@@ -20,6 +21,7 @@ window.Sync = (() => {
     extra: (v, k) => ({ id: k, name: text(v.name, 12), role: '', foot: '', pos: [].concat(v.pos || []).filter(p => /^(ST|LW|RW|AM|CM|DM|CB|LB|RB|GK)$/.test(p)), base: 0, games: 0 }),
     chars: v => { const o = {}; ['style', 'hair', 'skin'].forEach(f => { if (v[f] != null) o[f] = Math.min(5, Math.max(0, num(v[f]) | 0)); });
       if (o.skin > 3) o.skin = 3; if (/^#[0-9a-f]{6}$/i.test(v.kit)) o.kit = v.kit; if (v.num != null) o.num = text(v.num, 3); return o; },
+    pos: v => ({ p: text(v.p, 40) }),
     names: v => ({ n: text(v.n, 12) }),
     stats: v => Object.fromEntries(Object.entries(v).slice(0, 8).map(([a, n]) => [text(a, 10), Math.min(99, Math.max(1, num(n, 50)))])),
   };
@@ -36,7 +38,7 @@ window.Sync = (() => {
     return out;
   }
   function fill(S, map) {
-    for (const k of KINDS) S[k] = k === 'chars' || k === 'stats' || k === 'names' ? {} : [];
+    for (const k of KINDS) S[k] = MAPS.includes(k) ? {} : [];
     for (const [path, v] of Object.entries(map)) {
       const i = path.indexOf('/'), k = path.slice(0, i), id = path.slice(i + 1);
       if (!clean[k] || !v || typeof v !== 'object') continue;

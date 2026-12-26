@@ -3,7 +3,7 @@
   const $ = s => document.querySelector(s);
   const view = $('#view');
   const KEY = 'bupamfc-v1';
-  const blank = () => ({ chars: {}, stats: {}, logs: [], matches: [], extra: [], names: {}, present: null });
+  const blank = () => ({ chars: {}, stats: {}, logs: [], matches: [], extra: [], names: {}, pos: {}, present: null });
   let S = blank();
   try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('저장 공간이 막혀 있어요'); } };
@@ -29,7 +29,7 @@
   function players() {
     return [...BUPAM.players, ...S.extra].map((p, i) => {
       const logs = S.logs.filter(l => l.pid === p.id);
-      return { ...p, i, total: round(p.base + logs.reduce((a, l) => a + l.v, 0)), games: p.games + logs.filter(l => l.rule === '경기 참가').length };
+      return { ...p, pos: S.pos[p.id] ? S.pos[p.id].p.split(',').filter(x => POSNAME[x]) : p.pos, i, total: round(p.base + logs.reduce((a, l) => a + l.v, 0)), games: p.games + logs.filter(l => l.rule === '경기 참가').length };
     });
   }
   const charOf = p => ({ ...Pixel.defaults(p, p.i), ...S.chars[p.id] });
@@ -243,6 +243,27 @@
       return n ? `<h3>${g} ${n}명</h3>${keys.map(k => block(POSNAME[k], all.filter(x => x.pos[0] === k))).join('')}` : '';
     }).join('') + block('자리 미정', all.filter(x => !POSNAME[x.pos[0]]));
   }
+  // 가능 포지션 고르는 창. 첫 번째가 주 자리
+  const PITCHPOS = [['LW', 'ST', 'RW'], ['', 'AM', ''], ['', 'CM', ''], ['', 'DM', ''], ['LB', 'CB', 'RB'], ['', 'GK', '']];
+  const dlg = document.body.appendChild(document.createElement('dialog'));
+  dlg.id = 'posbox';
+  function posBox(id) {
+    const p = players().find(x => x.id === id);
+    const btn = k => k ? `<button class="chip" data-pos="${k}" aria-pressed="${p.pos.includes(k)}">${p.pos[0] === k ? '★ ' : ''}${POSNAME[k]}</button>` : '<span></span>';
+    dlg.innerHTML = `<h2>${esc(p.name)} 가능 포지션</h2>
+      <p class="muted">할 수 있는 자리를 모두 누르세요. 다시 누르면 빠져요. ★ 이 주 자리예요.</p>
+      <div class="posgrid">${PITCHPOS.flat().map(btn).join('')}</div>
+      ${p.pos.length > 1 ? `<label>주 자리<select id="mainpos">${p.pos.map(k => `<option value="${k}">${POSNAME[k]}</option>`).join('')}</select></label>` : ''}
+      <button class="btn wide" data-close>다 골랐어요</button><button class="btn alt wide" data-card>선수 카드 보기</button>`;
+    const put = list => { S.pos[id] = { p: list.join(',') }; save(); squad(); posBox(id); };
+    dlg.onchange = e => { if (e.target.id === 'mainpos') put([e.target.value, ...p.pos.filter(k => k !== e.target.value)]); };
+    dlg.onclick = e => {
+      const b = e.target.closest('button'); if (!b) { if (e.target === dlg) dlg.close(); return; }
+      if (b.dataset.pos) put(p.pos.includes(b.dataset.pos) ? p.pos.filter(k => k !== b.dataset.pos) : [...p.pos, b.dataset.pos]);
+      else { dlg.close(); if (b.hasAttribute('data-card')) showPlayer(); }
+    };
+    if (!dlg.open) dlg.showModal();
+  }
   const showPlayer = () => document.getElementById('player').scrollIntoView();
   function squad() {
     const all = players(), max = Math.max(1, ...all.map(p => p.total));
@@ -252,7 +273,7 @@
     const vals = () => [...AXES.map(a => (S.stats[p.id] || {})[a] ?? null), Math.max(0, Math.round(p.total / max * 99))];
     view.innerHTML = `
     <section class="card"><h2>스쿼드 ${all.length}명</h2>
-      <p class="muted">주 자리별로 묶었어요. +표시는 같이 볼 수 있는 자리. 선수를 누르면 아래에 카드가 나와요.</p>
+      <p class="muted">주 자리별로 묶었어요. +표시는 같이 볼 수 있는 자리. 선수를 누르면 가능 포지션을 고르는 창이 떠요.</p>
       ${squadBoard(all)}</section>
     <section class="card" id="player"><h2>${esc(p.name)} <span class="muted">${esc(p.role)}</span></h2>
       <div class="two"><div style="text-align:center"><canvas class="dot" id="me" style="width:128px;height:160px"></canvas><div>No.${esc(c.num)} · ${p.pos.join('·') || '자리 미정'}</div><div class="muted">${esc(p.foot)}</div></div>
@@ -262,6 +283,7 @@
         <label>피부<select data-c="skin">${['밝게', '보통', '그을림', '진하게'].map((s, i) => `<option value="${i}"${i == c.skin ? ' selected' : ''}>${s}</option>`).join('')}</select></label>
         <div class="two"><label>유니폼<input type="color" data-c="kit" value="${esc(c.kit)}"></label><label>등번호<input data-c="num" inputmode="numeric" maxlength="3" value="${esc(c.num)}"></label></div>
       </div></div>
+      <button class="btn wide" id="editpos">가능 포지션 고르기</button>
       <canvas class="hex" id="hex"></canvas>
       <p class="muted">'참여'는 누적 점수로 자동 계산. 나머지는 아직 평가 전이면 비어 있어요. 아래에서 직접 매겨 주세요.</p>
       ${AXES.map(a => `<label>${a} <b id="v-${a}">${st[a] ?? '평가 전'}</b><input type="range" min="1" max="99" value="${st[a] ?? 50}" data-s="${a}"></label>`).join('')}
@@ -284,7 +306,8 @@
     };
     view.onclick = e => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.p) { sel = b.dataset.p; squad(); showPlayer(); }
+      if (b.dataset.p) { sel = b.dataset.p; const y = scrollY; squad(); scrollTo(0, y); posBox(sel); }
+      else if (b.id === 'editpos') posBox(p.id);
       else if (b.id === 'add') {
         const name = $('#nn').value.trim(); if (!name) return toast('이름을 적어 주세요');
         const id = 'x' + Date.now(); S.extra.push({ id, name, role: '', foot: '', pos: [$('#np').value], base: 0, games: 0 }); save(); sel = id; squad(); showPlayer();
@@ -377,7 +400,7 @@
           // 연결 중에는 지우지 않고 더하기만 한다
           if (!confirm('백업 파일 내용을 팀 기록에 더할까요?')) return;
           for (const k of ['logs', 'matches', 'extra']) { const have = new Set(S[k].map(x => x.id)); S[k].push(...d[k].filter(x => x.id && !have.has(x.id))); }
-          S.chars = { ...d.chars, ...S.chars }; S.stats = { ...d.stats, ...S.stats };
+          S.chars = { ...d.chars, ...S.chars }; S.stats = { ...d.stats, ...S.stats }; S.pos = { ...d.pos, ...S.pos };
         } else {
           if (!confirm('지금 기기의 내용을 백업 파일 내용으로 바꿀까요?')) return;
           S = Object.assign(blank(), d);
@@ -411,6 +434,7 @@
 
   const TABS = { coach, lineup: lineupTab, tactics, squad, records, points };
   function go(tab) {
+    if (tab !== 'squad' && dlg.open) dlg.close();
     current = tab;
     view.onclick = view.onchange = view.oninput = view.onpointerdown = null;
     document.body.dataset.tab = tab;
