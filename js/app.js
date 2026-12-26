@@ -29,7 +29,7 @@
   function players() {
     return [...BUPAM.players, ...S.extra].map((p, i) => {
       const logs = S.logs.filter(l => l.pid === p.id);
-      return { ...p, name: S.names[p.id]?.n || p.name, i, total: round(p.base + logs.reduce((a, l) => a + l.v, 0)), games: p.games + logs.filter(l => l.rule === '경기 참가').length };
+      return { ...p, i, total: round(p.base + logs.reduce((a, l) => a + l.v, 0)), games: p.games + logs.filter(l => l.rule === '경기 참가').length };
     });
   }
   const charOf = p => ({ ...Pixel.defaults(p, p.i), ...S.chars[p.id] });
@@ -185,13 +185,12 @@
   const showPlayer = () => document.getElementById('player').scrollIntoView();
   function squad() {
     const all = players(), max = Math.max(1, ...all.map(p => p.total));
-    const p = all.find(x => x.id === sel) || all[0];
+    const p = all.find(x => x.id === sel) || all.find(x => x.name === '박재주') || all[0];
     sel = p.id;
     const c = charOf(p), st = S.stats[p.id] || {};
     const vals = () => [...AXES.map(a => (S.stats[p.id] || {})[a] ?? null), Math.max(0, Math.round(p.total / max * 99))];
     view.innerHTML = `
     <section class="card"><h2>스쿼드 ${all.length}명</h2>
-      ${Sync.on() && !Sync.code() ? '<p>지금은 별명이에요. 팀 코드를 연결하면 실명으로 보여요.</p><button class="btn" id="toPoints">팀 코드 넣으러 가기</button>' : ''}
       <p class="muted">주 자리별로 묶었어요. +표시는 같이 볼 수 있는 자리. 선수를 누르면 아래에 카드가 나와요.</p>
       ${squadBoard(all)}</section>
     <section class="card" id="player"><h2>${esc(p.name)} <span class="muted">${esc(p.role)}</span></h2>
@@ -224,8 +223,7 @@
     };
     view.onclick = e => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.id === 'toPoints') location.hash = 'points';
-      else if (b.dataset.p) { sel = b.dataset.p; squad(); showPlayer(); }
+      if (b.dataset.p) { sel = b.dataset.p; squad(); showPlayer(); }
       else if (b.id === 'add') {
         const name = $('#nn').value.trim(); if (!name) return toast('이름을 적어 주세요');
         const id = 'x' + Date.now(); S.extra.push({ id, name, role: '', foot: '', pos: [$('#np').value], base: 0, games: 0 }); save(); sel = id; squad(); showPlayer();
@@ -255,7 +253,7 @@
     <section class="card"><h2>경기 추가</h2>
       <div class="two"><label>날짜<input type="date" id="md" value="${new Date().toLocaleDateString('sv')}"></label><label>상대<input id="mo" maxlength="20"></label>
       <label>우리 골<input type="number" id="mu" min="0" value="0"></label><label>상대 골<input type="number" id="mt" min="0" value="0"></label></div>
-      <label>득점자 (한 골에 한 번씩, 쉼표로)<input id="ms" placeholder="번개, 번개, 치타"></label>
+      <label>득점자 (한 골에 한 번씩, 쉼표로)<input id="ms" placeholder="김강희, 김강희, 장진권"></label>
       <label>눌러서 득점자 넣기<select id="pick"><option value="">선수 고르기</option>${options(players().map(p => p.name).sort((a, b) => a.localeCompare(b, 'ko')))}</select></label>
       <div class="two"><label>우리 전술<select id="mtac"><option value="">안 적음</option>${options(OURS)}</select></label>
       <label>상대 포메이션<select id="mof">${options(THEIRS)}</select></label></div>
