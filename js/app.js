@@ -6,7 +6,19 @@
   const blank = () => ({ chars: {}, stats: {}, logs: [], matches: [], extra: [], present: null });
   let S = blank();
   try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('저장 공간이 막혀 있어요'); } };
+  const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('저장 공간이 막혀 있어요'); } };
+  let pushTimer = 0;
+  // 고치면 기기에 저장하고, 잠깐 뒤 팀 저장소에도 올린다
+  const save = () => { keep(); Sync.push(S); clearTimeout(pushTimer); pushTimer = setTimeout(refresh, 800); };
+  async function refresh() {
+    const changed = await Sync.pull(S);
+    if (changed) keep();
+    const el = document.getElementById('syncState'); if (el) el.textContent = Sync.label();
+    // 글을 쓰는 중이면 화면은 그대로 두고 다음에 그린다
+    const typing = document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
+    if (changed && !typing && current !== 'tactics') { const y = scrollY; go(current); scrollTo(0, y); }
+  }
+  let current = 'coach';
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   let tt = 0;
   function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2500); }
@@ -241,8 +253,11 @@
       <label>해당하는 사람</label><div class="chips">${players().map(p => `<button class="chip" data-pick="${p.id}" aria-pressed="${picked.has(p.id)}">${esc(p.name)}</button>`).join('')}</div>
       <button class="btn wide" id="give">점수 쌓기</button>
       ${S.logs.length ? '<button class="btn alt" id="undo">마지막 입력 취소</button>' : ''}</section>
+    ${Sync.on() ? `<section class="card"><h2>팀 저장소</h2><p id="syncState">${Sync.label()}</p>
+      ${Sync.code() ? '<button class="btn alt" id="leave">이 기기 연결 끊기</button>'
+        : '<label>팀 코드 (총무에게 받은 것)<input id="code" autocomplete="off" maxlength="40"></label><button class="btn wide" id="join">연결하기</button>'}</section>` : ''}
     <section class="card"><h2>백업 · 옮기기</h2>
-      <p class="muted">입력한 내용(점수·기록·캐릭터·능력치)은 지금 이 기기에만 저장돼요. 다른 기기로 옮기려면 백업 파일을 쓰세요.</p>
+      <p class="muted">${Sync.code() ? '팀 저장소와 연결돼 있어요. 백업을 불러오면 지금 기록에 더해져요.' : '입력한 내용(점수·기록·캐릭터·능력치)은 지금 이 기기에만 저장돼요. 다른 기기로 옮기려면 백업 파일을 쓰세요.'}</p>
       <button class="btn" id="exp">백업 파일 저장</button><label>백업 불러오기<input type="file" id="imp" accept="application/json"></label></section>`;
     paint(view);
     view.oninput = null;
@@ -252,19 +267,37 @@
       try {
         const d = JSON.parse(await e.target.files[0].text());
         if (!Array.isArray(d.logs) || !Array.isArray(d.matches) || !Array.isArray(d.extra)) throw 0;
-        if (!confirm('지금 기기의 내용을 백업 파일 내용으로 바꿀까요?')) return;
-        S = Object.assign(blank(), d); save(); points(); toast('불러왔어요');
+        if (Sync.code()) {
+          // 연결 중에는 지우지 않고 더하기만 한다
+          if (!confirm('백업 파일 내용을 팀 기록에 더할까요?')) return;
+          for (const k of ['logs', 'matches', 'extra']) { const have = new Set(S[k].map(x => x.id)); S[k].push(...d[k].filter(x => x.id && !have.has(x.id))); }
+          S.chars = { ...d.chars, ...S.chars }; S.stats = { ...d.stats, ...S.stats };
+        } else {
+          if (!confirm('지금 기기의 내용을 백업 파일 내용으로 바꿀까요?')) return;
+          S = Object.assign(blank(), d);
+        }
+        save(); points(); toast('불러왔어요');
       } catch (err) { toast('부팜FC 백업 파일이 아니에요'); }
     };
-    view.onclick = e => {
+    view.onclick = async e => {
       const b = e.target.closest('button'); if (!b) return;
+      if (b.id === 'join') {
+        const c = $('#code').value.trim();
+        if (c.length < 6 || /[.#$\[\]\/]/.test(c)) return toast('팀 코드를 확인해 주세요');
+        b.disabled = true;
+        const ok = await Sync.connect(S, c);
+        if (ok) keep();
+        toast(ok ? '연결했어요' : Sync.label() === '팀 코드가 맞지 않아요' || !Sync.code() ? '연결하지 못했어요. 코드와 인터넷을 확인해 주세요' : Sync.label());
+        points(); return;
+      }
+      if (b.id === 'leave') { if (confirm('이 기기의 연결을 끊을까요? 팀 기록은 그대로 남아요.')) { Sync.disconnect(); points(); } return; }
       if (b.dataset.pick) { picked.has(b.dataset.pick) ? picked.delete(b.dataset.pick) : picked.add(b.dataset.pick); b.setAttribute('aria-pressed', picked.has(b.dataset.pick)); }
       else if (b.id === 'give') {
         if (!picked.size) return toast('사람을 먼저 골라 주세요');
         const batch = Date.now(), [name, v] = RULES[rule];
-        picked.forEach(pid => S.logs.push({ batch, pid, rule: name, v, day: $('#day').value }));
+        picked.forEach(pid => S.logs.push({ id: batch + '_' + pid, batch, pid, rule: name, v, day: $('#day').value }));
         toast(`${picked.size}명 · ${name} 반영`); picked.clear(); save(); points();
-      } else if (b.id === 'undo') { const last = S.logs[S.logs.length - 1].batch; S.logs = S.logs.filter(l => l.batch !== last); save(); points(); toast('취소했어요'); }
+      } else if (b.id === 'undo') { const last = Math.max(...S.logs.map(l => l.batch)), hit = S.logs.filter(l => l.batch === last); if (!confirm(`마지막 입력(${hit[0].rule} ${hit.length}명)을 취소할까요?`)) return; S.logs = S.logs.filter(l => l.batch !== last); save(); points(); toast('취소했어요'); }
       else if (b.id === 'copyRank') copy('[부팜FC 참여도 TOP10]\n' + all.slice(0, 10).map((p, i) => `${i + 1}. ${p.name} ${p.total}점`).join('\n'));
       else if (b.id === 'exp') share(new Blob([JSON.stringify(S)], { type: 'application/json' }), 'bupamfc_backup.json', '부팜FC 백업');
     };
@@ -272,12 +305,16 @@
 
   const TABS = { coach, tactics, squad, records, points };
   function go(tab) {
+    current = tab;
     view.onclick = view.onchange = view.oninput = null;
     document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false'));
     TABS[tab](); scrollTo(0, 0);
   }
   $('#tabs').onclick = e => { const b = e.target.closest('button'); if (b) location.hash = b.dataset.tab; };
   addEventListener('hashchange', () => go(TABS[location.hash.slice(1)] ? location.hash.slice(1) : 'coach'));
+  addEventListener('online', refresh);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+  setInterval(() => { if (!document.hidden) refresh(); }, 30000);
   // 도트 글꼴이 온 뒤에 그려야 캔버스 글씨도 도트체가 된다
-  Promise.race([document.fonts.load('15px Galmuri11', '부'), new Promise(r => setTimeout(r, 1500))]).finally(() => go(TABS[location.hash.slice(1)] ? location.hash.slice(1) : 'coach'));
+  Promise.race([document.fonts.load('15px Galmuri11', '부'), new Promise(r => setTimeout(r, 1500))]).finally(() => { go(TABS[location.hash.slice(1)] ? location.hash.slice(1) : 'coach'); refresh(); });
 })();

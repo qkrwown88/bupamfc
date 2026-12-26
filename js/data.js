@@ -2,7 +2,7 @@ window.BUPAM={
  "asOf": "2025-11-30",
  "players": [
   {
-   "id": "p0",
+   "id": "감귤",
    "name": "감귤",
    "role": "",
    "foot": "왼발",
@@ -15,7 +15,7 @@ window.BUPAM={
    "games": 2
   },
   {
-   "id": "p1",
+   "id": "고구마",
    "name": "고구마",
    "role": "",
    "foot": "",
@@ -26,7 +26,7 @@ window.BUPAM={
    "games": 0
   },
   {
-   "id": "p2",
+   "id": "고래",
    "name": "고래",
    "role": "",
    "foot": "",
@@ -39,7 +39,7 @@ window.BUPAM={
    "games": 0
   },
   {
-   "id": "p3",
+   "id": "고슴도치",
    "name": "고슴도치",
    "role": "",
    "foot": "왼발",
@@ -51,7 +51,7 @@ window.BUPAM={
    "games": 6
   },
   {
-   "id": "p4",
+   "id": "늑대",
    "name": "늑대",
    "role": "",
    "foot": "",
@@ -62,7 +62,7 @@ window.BUPAM={
    "games": 2
   },
   {
-   "id": "p5",
+   "id": "다람쥐",
    "name": "다람쥐",
    "role": "",
    "foot": "오른발",
@@ -74,7 +74,7 @@ window.BUPAM={
    "games": 2
   },
   {
-   "id": "p6",
+   "id": "돌고래",
    "name": "돌고래",
    "role": "",
    "foot": "",
@@ -87,7 +87,7 @@ window.BUPAM={
    "games": 0
   },
   {
-   "id": "p7",
+   "id": "두더지",
    "name": "두더지",
    "role": "",
    "foot": "오른발",
@@ -99,7 +99,7 @@ window.BUPAM={
    "games": 1
   },
   {
-   "id": "p8",
+   "id": "레몬",
    "name": "레몬",
    "role": "",
    "foot": "오른발",
@@ -111,7 +111,7 @@ window.BUPAM={
    "games": 0
   },
   {
-   "id": "p9",
+   "id": "로켓",
    "name": "로켓",
    "role": "",
    "foot": "오른발",
@@ -123,7 +123,7 @@ window.BUPAM={
    "games": 4
   },
   {
-   "id": "p10",
+   "id": "망고",
    "name": "망고",
    "role": "",
    "foot": "오른발",
@@ -135,7 +135,7 @@ window.BUPAM={
    "games": 4
   },
   {
-   "id": "p11",
+   "id": "미어캣",
    "name": "미어캣",
    "role": "",
    "foot": "오른발",
@@ -149,7 +149,7 @@ window.BUPAM={
    "games": 6
   },
   {
-   "id": "p12",
+   "id": "민트초코",
    "name": "민트초코",
    "role": "",
    "foot": "",
@@ -160,7 +160,7 @@ window.BUPAM={
    "games": 2
   },
   {
-   "id": "p13",
+   "id": "백호",
    "name": "백호",
    "role": "",
    "foot": "오른발",
@@ -172,7 +172,7 @@ window.BUPAM={
    "games": 1
   },
   {
-   "id": "p14",
+   "id": "번개",
    "name": "번개",
    "role": "",
    "foot": "오른발",
@@ -185,7 +185,7 @@ window.BUPAM={
    "games": 3
   },
   {
-   "id": "p15",
+   "id": "별똥별",
    "name": "별똥별",
    "role": "",
    "foot": "",
@@ -196,7 +196,7 @@ window.BUPAM={
    "games": 0
   },
   {
-   "id": "p16",
+   "id": "부엉이",
    "name": "부엉이",
    "role": "",
    "foot": "오른발",
@@ -209,7 +209,7 @@ window.BUPAM={
    "games": 5
   },
   {
-   "id": "p17",
+   "id": "사슴",
    "name": "사슴",
    "role": "",
    "foot": "왼발",
@@ -221,7 +221,7 @@ window.BUPAM={
    "games": 0
   },
   {
-   "id": "p18",
+   "id": "상어",
    "name": "상어",
    "role": "",
    "foot": "오른발",
@@ -233,7 +233,7 @@ window.BUPAM={
    "games": 1
   },
   {
-   "id": "p19",
+   "id": "솜사탕",
    "name": "솜사탕",
    "role": "",
    "foot": "",
@@ -246,7 +246,7 @@ window.BUPAM={
    "games": 0
   },
   {
-   "id": "p20",
+   "id": "수달",
    "name": "수달",
    "role": "",
    "foot": "",
@@ -258,7 +258,7 @@ window.BUPAM={
    "games": 2
   },
   {
-   "id": "p21",
+   "id": "수박",
    "name": "수박",
    "role": "",
    "foot": "",
@@ -267,7 +267,7 @@ window.BUPAM={
    "games": 0
   },
   {
-   "id": "p22",
+   "id": "앵두",
    "name": "앵두",
    "role": "",
    "foot": "왼발",
@@ -280,7 +280,7 @@ window.BUPAM={
    "games": 4
   },
   {
-   "id": "p23",
+   "id": "여우",
    "name": "여우",
    "role": "",
    "foot": "",
@@ -292,7 +292,7 @@ window.BUPAM={
    "games": 0
   },
   {
-   "id": "p24",
+   "id": "옥수수",
    "name": "옥수수",
    "role": "",
    "foot": "오른발",
@@ -304,7 +304,7 @@ window.BUPAM={
    "games": 1
   },
   {
-   "id": "p25",
+   "id": "유니콘",
    "name": "유니콘",
    "role": "",
    "foot": "",
@@ -315,7 +315,7 @@ window.BUPAM={
    "games": 0
   },
   {
-   "id": "p26",
+   "id": "천둥",
    "name": "천둥",
    "role": "",
    "foot": "",
@@ -324,7 +324,7 @@ window.BUPAM={
    "games": 0
   },
   {
-   "id": "p27",
+   "id": "청룡",
    "name": "청룡",
    "role": "",
    "foot": "",
@@ -338,7 +338,7 @@ window.BUPAM={
    "games": 0
   },
   {
-   "id": "p28",
+   "id": "치타",
    "name": "치타",
    "role": "",
    "foot": "",
@@ -349,7 +349,7 @@ window.BUPAM={
    "games": 4
   },
   {
-   "id": "p29",
+   "id": "캥거루",
    "name": "캥거루",
    "role": "",
    "foot": "",
@@ -360,7 +360,7 @@ window.BUPAM={
    "games": 0
   },
   {
-   "id": "p30",
+   "id": "코뿔소",
    "name": "코뿔소",
    "role": "",
    "foot": "",
@@ -372,7 +372,7 @@ window.BUPAM={
    "games": 0
   },
   {
-   "id": "p31",
+   "id": "키위",
    "name": "키위",
    "role": "",
    "foot": "",
@@ -383,7 +383,7 @@ window.BUPAM={
    "games": 0
   },
   {
-   "id": "p32",
+   "id": "파도",
    "name": "파도",
    "role": "",
    "foot": "오른발",
@@ -395,7 +395,7 @@ window.BUPAM={
    "games": 5
   },
   {
-   "id": "p33",
+   "id": "펭귄",
    "name": "펭귄",
    "role": "",
    "foot": "왼발",
@@ -407,7 +407,7 @@ window.BUPAM={
    "games": 0
   },
   {
-   "id": "p34",
+   "id": "포도",
    "name": "포도",
    "role": "",
    "foot": "",
@@ -418,7 +418,7 @@ window.BUPAM={
    "games": 2
   },
   {
-   "id": "p35",
+   "id": "현무",
    "name": "현무",
    "role": "",
    "foot": "",
@@ -427,7 +427,7 @@ window.BUPAM={
    "games": 0
   },
   {
-   "id": "p36",
+   "id": "혜성",
    "name": "혜성",
    "role": "",
    "foot": "",
@@ -441,7 +441,7 @@ window.BUPAM={
    "games": 0
   },
   {
-   "id": "p37",
+   "id": "호랑이",
    "name": "호랑이",
    "role": "",
    "foot": "오른발",
