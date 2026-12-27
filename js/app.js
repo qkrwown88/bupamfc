@@ -20,6 +20,7 @@
     // 글을 쓰는 중이면 화면은 그대로 두고 다음에 그린다
     const typing = document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
     if (current === 'records') Photos.sync();
+    if (current === 'lineup') Sched.sync();
     const picking = !!document.querySelector('#draft canvas');
     if (changed && !typing && !picking && !dragging && current !== 'tactics') { const y = scrollY; go(current); scrollTo(0, y); }
   }
@@ -139,7 +140,8 @@
           <p class="muted">덜 뛴 사람 먼저, 같으면 그날 뽑은 순서. 이름 옆 숫자는 뛰는 쿼터 수, * 는 원래 자리가 아닌 선수.</p>
           <button class="btn" id="sendImg">선발 그림 4장 보내기</button><button class="btn alt" id="copyTxt">글로 복사</button></section>
       </div>
-    </div>`;
+    </div>
+    <section class="card" id="cal"></section>`;
     const formName = () => Coach.FORMS[S.form] ? S.form : Coach.advise(q).form;
     const draw = () => {
       a = { form: formName() }; qs = Coach.quarters(a.form, all.filter(p => present.has(p.id)));
@@ -189,6 +191,7 @@
       addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end);
     };
     draw();
+    Sched.mount($('#cal'), { toast, copy });
   }
   function drawLineup(cv, a, quarter, no) {
     const { line, rest } = quarter;

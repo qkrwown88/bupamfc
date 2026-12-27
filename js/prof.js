@@ -1,5 +1,5 @@
 // 내 프로필: 로그인 번호(10자리)가 맞는 본인만 고칠 수 있어요. 보는 것은 누구나.
-// 저장소 prof/<선수 id>/d = 프로필, prof/<선수 id>/k = 번호(아무도 못 읽음). 번호가 틀리면 저장소가 거절해요.
+// 저장소 prof/<선수 id>/d = 프로필. 쓸 때마다 s/<내 번호> 칸에 지금 시각을 찍어야 저장소가 받아 줘요 (s 는 아무도 못 읽음).
 window.Prof = (() => {
   const ME = 'bupamfc-me', CACHE = 'bupamfc-prof';
   const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
@@ -45,7 +45,7 @@ window.Prof = (() => {
   }
   async function send(pid, k, d) {
     try {
-      const r = await fetch(url(pid), { method: 'PUT', body: JSON.stringify({ k, d }) });
+      const r = await fetch(url(pid), { method: 'PUT', body: JSON.stringify({ d, s: { [k]: { '.sv': 'timestamp' } } }) });
       return r.ok ? 'ok' : r.status === 401 || r.status === 403 ? 'denied' : 'offline';
     } catch (e) { return 'offline'; }
   }
