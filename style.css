@@ -45,6 +45,21 @@ nav button[aria-current=page]{background:var(--mint)}
 /* 우리들의 추억 */
 canvas.photo{display:block;width:100%;height:auto;max-height:70vh;object-fit:contain;border:3px solid var(--ink)}
 figure{margin:14px 0 0}figcaption{margin:4px 0}figure .chip{margin-right:6px}
+/* 경기 달력 */
+.calnav{display:flex;justify-content:space-between;align-items:center;margin:12px 0 6px;font-size:16px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.cal b{font-size:11px;color:var(--muted)}
+.day{border:2px solid var(--mint-l);background:#fff;padding:4px 0;min-height:46px;line-height:1.2}
+.day i{display:block;font-style:normal;font-size:11px}
+.day.now{border-style:dashed;border-color:var(--mint-d)}
+.day.on{background:var(--gold);border:2px solid var(--ink);box-shadow:2px 2px 0 var(--ink);font-weight:bold}
+.day[aria-pressed=true]{border:2px solid var(--ink);box-shadow:inset 0 -5px 0 var(--mint-d)}
+.game{border:3px solid var(--ink);box-shadow:4px 4px 0 var(--mint-d);margin:6px 4px 14px 0;background:#fff}
+.game>div{padding:6px 10px}
+.game .meet{background:var(--gold);border-bottom:3px solid var(--ink);font-size:22px;font-weight:bold;line-height:1.4}
+.game .when{background:var(--mint);font-size:18px;font-weight:bold}
+.game .where{font-size:16px}.game .where.muted{font-size:13px}
+.game .chip{margin-right:6px;font-size:13px}
 /* 선발 라인업 */
 .pool{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:6px}
 [data-who]{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;white-space:nowrap}
