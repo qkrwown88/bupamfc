@@ -156,11 +156,15 @@
   }
 
   // ---------- 관리자 모드 ----------
+  let triedMine = '';
   function adminDoor() {
     view.onchange = view.onpointerdown = null;
+    // 선수로 로그인돼 있으면 그 번호로 한 번만 조용히 두드려 본다 (운영자 본인이면 바로 들어감)
+    const m = Prof.me();
+    if (m && triedMine !== m.k) { triedMine = m.k; Admin.login(m.k).then(r => { if (r === 'ok' && current === 'admin') adminTab(); }); }
     view.innerHTML = `<section class="card"><h2>🔧 관리자 모드</h2>
       <p class="muted">경기일 추가, 라인업 짜기·홀드·발표는 관리자만 해요.</p>
-      <label>관리자 번호 10자리<input id="admnum" inputmode="numeric" autocomplete="off" maxlength="14"></label>
+      <label>관리자 번호 10자리 (운영자는 자기 선수 번호도 돼요)<input id="admnum" inputmode="numeric" autocomplete="off" maxlength="14"></label>
       <button class="btn wide" id="admin">들어가기</button></section>`;
     view.onclick = async e => {
       const b = e.target.closest('#admin'); if (!b) return;
