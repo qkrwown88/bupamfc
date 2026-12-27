@@ -10,9 +10,12 @@
   let pushTimer = 0;
   // 고치면 기기에 저장하고, 잠깐 뒤 팀 저장소에도 올린다
   const save = () => { keep(); Sync.push(S); clearTimeout(pushTimer); pushTimer = setTimeout(refresh, 800); };
+  let pulled = false;
   async function refresh() {
-    const changed = await Sync.pull(S);
+    let changed = await Sync.pull(S);
     if (changed) keep();
+    if (await Prof.pull(BUPAM.players.map(p => p.id), !pulled)) changed = true;
+    pulled = true;
     const el = document.getElementById('syncState'); if (el) el.textContent = Sync.label();
     // 글을 쓰는 중이면 화면은 그대로 두고 다음에 그린다
     const typing = document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
@@ -26,9 +29,30 @@
   function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2500); }
 
   function players() {
-    return [...BUPAM.players, ...S.extra].map((p, i) => ({ ...p, pos: S.pos[p.id] ? S.pos[p.id].p.split(',').filter(x => POSNAME[x]) : p.pos, i }));
+    // 본인이 고친 프로필(Prof)이 먼저, 없으면 예전에 팀이 고친 값, 그것도 없으면 처음 명단
+    return [...BUPAM.players, ...S.extra].map((p, i) => {
+      const d = Prof.get(p.id) || {}, own = d.pos ?? (S.pos[p.id] ? S.pos[p.id].p : null);
+      return { ...p, pos: own != null ? own.split(',').filter(x => POSNAME[x]) : p.pos, foot: d.foot ?? p.foot, say: d.say || '', rest: !!d.rest, i };
+    });
   }
-  const charOf = p => ({ ...Pixel.defaults(p, p.i), ...S.chars[p.id] });
+  const LOOK = ['style', 'hair', 'skin', 'kit', 'num'];
+  const charOf = p => { const d = Prof.get(p.id) || {}; return { ...Pixel.defaults(p, p.i), ...S.chars[p.id], ...Object.fromEntries(LOOK.filter(k => d[k] != null).map(k => [k, d[k]])) }; };
+  // 내 프로필은 로그인한 본인만. 앱에서 새로 추가한 선수는 번호가 없어서 예전처럼 팀이 같이 고친다
+  const mine = p => { const m = Prof.me(); return !!m && m.id === p.id; };
+  const canEdit = p => mine(p) || S.extra.some(x => x.id === p.id);
+  const profOf = p => { const c = charOf(p); return { pos: p.pos.join(','), style: +c.style, hair: +c.hair, skin: +c.skin, kit: c.kit, num: String(c.num), foot: p.foot || '', say: p.say || '', rest: !!p.rest }; };
+  function setProf(p, patch) {
+    if (!mine(p)) {
+      if (patch.pos != null) S.pos[p.id] = { p: patch.pos };
+      const look = Object.fromEntries(LOOK.filter(k => patch[k] != null).map(k => [k, patch[k]]));
+      if (Object.keys(look).length) S.chars[p.id] = { ...S.chars[p.id], ...look };
+      return save();
+    }
+    Prof.save({ ...profOf(p), ...patch }).then(r => {
+      if (r === 'denied') { Prof.logout(); toast('로그인 번호가 바뀌었어요. 다시 로그인해 주세요'); if (current === 'squad') squad(); }
+      else if (r !== 'ok') toast('인터넷이 안 돼서 저장하지 못했어요');
+    });
+  }
   const paint = root => root.querySelectorAll('canvas[data-pid]').forEach(cv => { const p = players().find(x => x.id === cv.dataset.pid); Pixel.draw(cv, charOf(p)); });
   const options = (list, cur) => list.map(v => `<option${v === cur ? ' selected' : ''}>${esc(v)}</option>`).join('');
 
@@ -96,7 +120,7 @@
   view.addEventListener('touchmove', e => { if (dragging) e.preventDefault(); }, { passive: false });
   view.addEventListener('contextmenu', e => { if (e.target.closest('[data-who]')) e.preventDefault(); });
   function lineupTab() {
-    const all = players();
+    const all = players().filter(p => !p.rest);
     const present = new Set((S.present || []).filter(id => all.some(p => p.id === id)));
     const byPos = GROUPS.map(([g, keys]) => [g, all.filter(p => keys.includes(p.pos[0]))]).concat([['자리 미정', all.filter(p => !POSNAME[p.pos[0]])]]).filter(x => x[1].length);
     let a, qs;
@@ -230,9 +254,9 @@
   // 주 자리(pos 첫 번째)로 묶는다
   const GROUPS = [['골키퍼', ['GK']], ['수비', ['CB', 'LB', 'RB']], ['미드필더', ['DM', 'CM', 'AM']], ['공격', ['LW', 'ST', 'RW']]];
   const POSNAME = { GK: '골키퍼', CB: '센터백', LB: '왼쪽 풀백', RB: '오른쪽 풀백', DM: '수비형 미드', CM: '중앙 미드', AM: '공격형 미드', LW: '왼쪽 윙', ST: '스트라이커', RW: '오른쪽 윙' };
+  const pcard = x => `<button class="pcard" data-p="${x.id}" aria-pressed="${x.id === sel}"><canvas class="dot" data-pid="${x.id}"></canvas><div>${esc(x.name)}</div><small>${x.pos.slice(1).join('·') ? '+' + x.pos.slice(1).join('·') : '&nbsp;'}</small></button>`;
   function squadBoard(all) {
-    const card = x => `<button class="pcard" data-p="${x.id}" aria-pressed="${x.id === sel}"><canvas class="dot" data-pid="${x.id}"></canvas><div>${esc(x.name)}</div><small>${x.pos.slice(1).join('·') ? '+' + x.pos.slice(1).join('·') : '&nbsp;'}</small></button>`;
-    const block = (title, list) => list.length ? `<h4>${title} <span class="muted">${list.length}</span></h4><div class="grid">${list.map(card).join('')}</div>` : '';
+    const block = (title, list) => list.length ? `<h4>${title} <span class="muted">${list.length}</span></h4><div class="grid">${list.map(pcard).join('')}</div>` : '';
     return GROUPS.map(([g, keys]) => {
       const n = all.filter(x => keys.includes(x.pos[0])).length;
       return n ? `<h3>${g} ${n}명</h3>${keys.map(k => block(POSNAME[k], all.filter(x => x.pos[0] === k))).join('')}` : '';
@@ -250,7 +274,7 @@
       <div class="posgrid">${PITCHPOS.flat().map(btn).join('')}</div>
       ${p.pos.length > 1 ? `<label>주 자리<select id="mainpos">${p.pos.map(k => `<option value="${k}">${POSNAME[k]}</option>`).join('')}</select></label>` : ''}
       <button class="btn wide" data-close>다 골랐어요</button><button class="btn alt wide" data-card>선수 카드 보기</button>`;
-    const put = list => { S.pos[id] = { p: list.join(',') }; save(); squad(); posBox(id); };
+    const put = list => { setProf(p, { pos: list.join(',') }); squad(); posBox(id); };
     dlg.onchange = e => { if (e.target.id === 'mainpos') put([e.target.value, ...p.pos.filter(k => k !== e.target.value)]); };
     dlg.onclick = e => {
       const b = e.target.closest('button'); if (!b) { if (e.target === dlg) dlg.close(); return; }
@@ -261,24 +285,31 @@
   }
   const showPlayer = () => document.getElementById('player').scrollIntoView();
   function squad() {
-    const all = players();
-    const p = all.find(x => x.id === sel) || all.find(x => x.name === '박재주') || all[0];
+    const everyone = players(), all = everyone.filter(x => !x.rest), resting = everyone.filter(x => x.rest);
+    const m = Prof.me(), meP = m && everyone.find(x => x.id === m.id);
+    const p = everyone.find(x => x.id === sel) || meP || everyone[0];
     sel = p.id;
-    const c = charOf(p);
-    view.innerHTML = `
-    <section class="card"><h2>활동 멤버 ${all.length}명</h2>
-      <p class="muted">주 자리별로 묶었어요. +표시는 같이 볼 수 있는 자리. 선수를 누르면 가능 포지션을 고르는 창이 떠요.</p>
-      ${squadBoard(all)}</section>
-    <section class="card" id="player"><h2>${esc(p.name)} <span class="muted">${esc(p.role)}</span></h2>
-      <div class="two"><div style="text-align:center"><canvas class="dot" id="me" style="width:128px;height:160px"></canvas><div>No.${esc(c.num)} · ${p.pos.join('·') || '자리 미정'}</div><div class="muted">${esc(p.foot)}</div></div>
-      <div>
+    const c = charOf(p), edit = canEdit(p), self = mine(p);
+    const looks = `
         <label>머리 모양<select data-c="style">${Pixel.STYLES.map((s, i) => `<option value="${i}"${i == c.style ? ' selected' : ''}>${s}</option>`).join('')}</select></label>
         <label>머리 색<select data-c="hair">${['검정', '갈색', '금발', '은발', '빨강', '민트'].map((s, i) => `<option value="${i}"${i == c.hair ? ' selected' : ''}>${s}</option>`).join('')}</select></label>
         <label>피부<select data-c="skin">${['밝게', '보통', '그을림', '진하게'].map((s, i) => `<option value="${i}"${i == c.skin ? ' selected' : ''}>${s}</option>`).join('')}</select></label>
-        <div class="two"><label>유니폼<input type="color" data-c="kit" value="${esc(c.kit)}"></label><label>등번호<input data-c="num" inputmode="numeric" maxlength="3" value="${esc(c.num)}"></label></div>
-      </div></div>
-      <button class="btn wide" id="editpos">가능 포지션 고르기</button>
-      <button class="btn" id="card">내 선수 카드 보내기</button>
+        <div class="two"><label>유니폼<input type="color" data-c="kit" value="${esc(c.kit)}"></label><label>등번호<input data-c="num" inputmode="numeric" maxlength="3" value="${esc(c.num)}"></label></div>`;
+    const door = meP ? '<p class="muted">프로필은 본인만 바꿀 수 있어요.</p>'
+      : `<label>${esc(p.name)} 본인이면 로그인 번호 10자리<input id="mynum" inputmode="numeric" autocomplete="off" maxlength="14"></label><button class="btn wide" id="login">로그인</button>`;
+    view.innerHTML = `
+    <section class="card"><h2>활동 멤버 ${all.length}명</h2>
+      <p class="muted">${meP ? `<b>${esc(meP.name)}</b> 님으로 로그인했어요. 내 카드를 누르면 포지션을 고르고, 아래에서 프로필을 바꿔요. <button class="chip" id="logout">로그아웃</button>` : '내 카드를 누르고 로그인 번호 10자리를 넣으면, 내 포지션과 프로필을 직접 바꿀 수 있어요. 번호는 총무에게 받으세요.'}</p>
+      ${squadBoard(all)}${resting.length ? `<h3>쉬는 중 ${resting.length}명</h3><div class="grid">${resting.map(pcard).join('')}</div>` : ''}</section>
+    <section class="card" id="player"><h2>${esc(p.name)} <span class="muted">${esc(p.role)}</span>${self ? ' <span class="tag">나</span>' : ''}</h2>
+      <div class="two"><div style="text-align:center"><canvas class="dot" id="me" style="width:128px;height:160px"></canvas><div>No.${esc(c.num)} · ${p.pos.join('·') || '자리 미정'}</div><div class="muted">${esc(p.foot)}${p.rest ? ' · 쉬는 중' : ''}</div></div>
+      <div>${p.say ? `<p>“${esc(p.say)}”</p>` : ''}${edit ? looks : door}</div></div>
+      ${self ? `<div class="two"><label>주발<select data-f="foot">${['', '오른발', '왼발', '양발'].map(f => `<option value="${f}"${f === p.foot ? ' selected' : ''}>${f || '안 적음'}</option>`).join('')}</select></label>
+        <label>한마디<input data-f="say" maxlength="40" value="${esc(p.say)}" placeholder="예) 왼발의 마법사"></label></div>
+        <label>요즘 활동</label><div class="chips"><button class="chip" data-rest="0" aria-pressed="${!p.rest}">🏃 활동 중</button><button class="chip" data-rest="1" aria-pressed="${p.rest}">😴 쉬는 중</button></div>
+        <p class="muted">쉬는 중으로 두면 라인업 명단에서 빠져요.</p>` : ''}
+      ${edit ? '<button class="btn wide" id="editpos">가능 포지션 고르기</button>' : ''}
+      <button class="btn" id="card">선수 카드 보내기</button>
     </section>
     <section class="card"><h2>선수 추가</h2>
       <label>새 선수 이름<input id="nn" maxlength="12"></label>
@@ -287,14 +318,26 @@
     </section>`;
     Pixel.draw($('#me'), c); paint(view);
     view.onchange = e => {
-      const k = e.target.dataset.c; if (!k) return;
-      S.chars[p.id] = { ...S.chars[p.id], [k]: e.target.value }; save(); squad();
+      const t = e.target, k = t.dataset.c;
+      if (k) setProf(p, { [k]: ['style', 'hair', 'skin'].includes(k) ? +t.value : t.value });
+      else if (t.dataset.f) setProf(p, { [t.dataset.f]: t.value });
+      else return;
+      squad();
     };
-    view.onclick = e => {
+    view.onclick = async e => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.p) { sel = b.dataset.p; const y = scrollY; squad(); scrollTo(0, y); posBox(sel); }
+      if (b.dataset.p) { sel = b.dataset.p; const y = scrollY; squad(); scrollTo(0, y); canEdit(players().find(x => x.id === sel)) ? posBox(sel) : showPlayer(); }
       else if (b.id === 'editpos') posBox(p.id);
-      else if (b.id === 'add') {
+      else if (b.dataset.rest) { setProf(p, { rest: b.dataset.rest === '1' }); squad(); }
+      else if (b.id === 'logout') { Prof.logout(); squad(); toast('로그아웃했어요'); }
+      else if (b.id === 'login') {
+        const k = $('#mynum').value.replace(/\D/g, '');
+        if (k.length !== 10) return toast('번호 10자리를 넣어 주세요');
+        b.disabled = true;
+        const r = await Prof.login(p.id, k, profOf(p));
+        toast(r === 'ok' ? `${p.name} 님, 로그인했어요` : r === 'denied' ? '번호가 맞지 않아요' : '인터넷을 확인해 주세요');
+        if (current === 'squad') { squad(); if (r === 'ok') showPlayer(); }
+      } else if (b.id === 'add') {
         const name = $('#nn').value.trim(); if (!name) return toast('이름을 적어 주세요');
         const id = 'x' + Date.now(); S.extra.push({ id, name, role: '', foot: '', pos: [$('#np').value], base: 0, games: 0 }); save(); sel = id; squad(); showPlayer();
       } else if (b.id === 'card') {
