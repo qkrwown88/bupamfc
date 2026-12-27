@@ -1,11 +1,11 @@
-// 경기 달력: 보는 것은 누구나. 넣고 고치는 것은 로그인한 선수나 팀 코드를 연결한 사람만.
-// 저장소 sched/d = 일정 목록(글자로 묶음). 쓸 때마다 s/<번호나 팀 코드> 칸에 지금 시각을 찍어야 받아 줘요.
+// 경기 달력: 보는 것은 누구나. 넣고 고치는 것은 관리자 모드에서만.
+// 저장소 sched/d = 일정 목록(글자로 묶음). 쓸 때마다 s/<관리자 번호> 칸에 지금 시각을 찍어야 받아 줘요.
 window.Sched = (() => {
   const CACHE = 'bupamfc-sched', WEEK = ['일', '월', '화', '수', '목', '금', '토'];
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const pad = n => String(n).padStart(2, '0');
   const today = () => new Date().toLocaleDateString('sv');
-  let list = [], box = null, ui = null, sel = today(), month = new Date(), form = null;
+  let list = [], box = null, ui = null, sel = today(), month = new Date(), form = null, admin = false;
   try { list = parse(localStorage.getItem(CACHE)); } catch (e) {}
 
   // 남이 올린 값은 모양을 확인하고 받아요
@@ -17,7 +17,7 @@ window.Sched = (() => {
   }
   const keep = () => { try { localStorage.setItem(CACHE, JSON.stringify(list)); } catch (e) {} };
   const url = tail => `${window.BUPAM_DB}/sched${tail}.json`;
-  const cred = () => { const m = Prof.me(); return m ? m.k : Sync.code() || null; };
+  const cred = () => Admin.key() || null;
   async function pull() {
     if (!window.BUPAM_DB) return false;
     try {
@@ -55,18 +55,18 @@ window.Sched = (() => {
   function draw() {
     if (!box || !box.isConnected) return;
     const y = month.getFullYear(), m = month.getMonth(), blanks = new Date(y, m, 1).getDay(), days = new Date(y, m + 1, 0).getDate();
-    const on = new Set(list.map(e => e.date)), now = today(), edit = !!cred();
+    const on = new Set(list.map(e => e.date)), now = today(), edit = admin && !!cred();
     const next = list.filter(e => e.date >= now).sort(order)[0];
     const mine = list.filter(e => e.date === sel).sort(order);
     const f = form && (list.find(e => e.id === form.id) || { meet: '', from: '', to: '', opp: '', place: '', memo: '' });
-    box.innerHTML = `<h2>📅 경기 달력</h2>
+    box.innerHTML = `<h2>📅 ${admin ? '경기일 추가 · 경기 달력' : '경기 달력'}</h2>
       ${next ? `<h3>다음 경기 · ${label(next.date)} <span class="tag">${dday(next.date)}</span></h3>${card(next, false)}` : '<p class="muted">잡힌 경기가 아직 없어요.</p>'}
       <div class="calnav"><button class="chip" data-cal="prev" aria-label="이전 달">◀</button><b>${y}년 ${m + 1}월</b><button class="chip" data-cal="next" aria-label="다음 달">▶</button></div>
       <div class="cal">${WEEK.map(w => `<b>${w}</b>`).join('')}${'<span></span>'.repeat(blanks)}${Array.from({ length: days }, (_, i) => {
         const k = `${y}-${pad(m + 1)}-${pad(i + 1)}`;
         return `<button class="day${on.has(k) ? ' on' : ''}${k === now ? ' now' : ''}" data-day="${k}" aria-pressed="${k === sel}">${i + 1}${on.has(k) ? '<i>⚽</i>' : ''}</button>`;
       }).join('')}</div>
-      <p class="muted">노란 날이 경기 날이에요. 날짜를 누르면 아래에 나와요.</p>
+      <p class="muted">${admin ? '날짜를 누르고 아래 ＋ 버튼으로 경기를 넣어요. 노란 날이 경기 날이에요.' : '노란 날이 경기 날이에요. 날짜를 누르면 아래에 나와요.'}</p>
       <h3>${label(sel)}</h3>
       ${mine.map(e => card(e, edit)).join('') || '<p class="muted">이날은 경기가 없어요.</p>'}
       ${f ? `<div class="two"><label>몇 시까지 오세요<input type="time" id="cmeet" value="${f.meet}"></label><label>상대 (누구랑)<input id="copp" maxlength="20" value="${esc(f.opp)}"></label>
@@ -75,9 +75,9 @@ window.Sched = (() => {
           <label>한 줄 메모<input id="cmemo" maxlength="60" value="${esc(f.memo)}" placeholder="예) 흰색 유니폼, 주차는 2주차장"></label>
           <button class="btn wide" data-cal="save">이날 경기 저장</button><button class="btn alt" data-cal="cancel">취소</button>`
         : edit ? '<button class="btn wide" data-cal="add">＋ 이날 경기 넣기</button>'
-        : '<p class="muted">경기는 활동 멤버 탭에서 로그인한 선수가 넣을 수 있어요.</p>'}`;
+        : ''}`;
   }
-  const said = r => ui.toast(r === 'ok' ? '저장했어요' : r === 'denied' ? '로그인을 다시 확인해 주세요' : '인터넷이 안 돼서 저장하지 못했어요');
+  const said = r => ui.toast(r === 'ok' ? '저장했어요' : r === 'denied' ? '관리자 번호를 다시 확인해 주세요' : '인터넷이 안 돼서 저장하지 못했어요');
   async function click(e) {
     const day = e.target.closest('[data-day]');
     if (day) { sel = day.dataset.day; form = null; return draw(); }
@@ -101,13 +101,14 @@ window.Sched = (() => {
   }
   // 글을 쓰는 중이면 화면을 건드리지 않는다
   const sync = () => pull().then(changed => { if (changed && !form) draw(); });
-  function mount(el, helpers) {
-    box = el; ui = helpers; form = null;
+  const upcoming = () => list.filter(e => e.date >= today()).sort(order)[0] || null;
+  function mount(el, helpers, canEdit) {
+    box = el; ui = helpers; form = null; admin = !!canEdit;
     const next = list.filter(e => e.date >= today()).sort(order)[0];
     if (!list.some(e => e.date === sel) && next) sel = next.date;
     month = new Date(sel.slice(0, 7) + '-01T00:00');
     el.addEventListener('click', click);
     draw(); sync();
   }
-  return { mount, sync };
+  return { mount, sync, next: upcoming };
 })();

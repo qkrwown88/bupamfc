@@ -12,17 +12,18 @@
   const save = () => { keep(); Sync.push(S); clearTimeout(pushTimer); pushTimer = setTimeout(refresh, 800); };
   let pulled = false;
   async function refresh() {
-    let changed = await Sync.pull(S);
-    if (changed) keep();
-    if (await Prof.pull(BUPAM.players.map(p => p.id), !pulled)) changed = true;
-    pulled = true;
+    // 셋을 한꺼번에 받는다 (프로필 29건을 기다리느라 라인업이 늦게 뜨지 않게)
+    const first = !pulled; pulled = true;
+    const got = await Promise.all([Sync.pull(S), Prof.pull(BUPAM.players.map(p => p.id), first), Line.pull()]);
+    if (got[0]) keep();
+    const changed = got.some(Boolean);
     const el = document.getElementById('syncState'); if (el) el.textContent = Sync.label();
     // 글을 쓰는 중이면 화면은 그대로 두고 다음에 그린다
     const typing = document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
     if (current === 'records') Photos.sync();
-    if (current === 'lineup') Sched.sync();
+    if (current === 'lineup' || current === 'admin') Sched.sync();
     const picking = !!document.querySelector('#draft canvas');
-    if (changed && !typing && !picking && !dragging && current !== 'tactics') { const y = scrollY; go(current); scrollTo(0, y); }
+    if (changed && !typing && !picking && !dragging && current !== 'tactics' && current !== 'admin') { const y = scrollY; go(current); scrollTo(0, y); }
   }
   let current = 'coach';
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -101,7 +102,7 @@
       $('#advice').innerHTML = `
       <section class="card"><h2>수석코치 박감독 추천</h2><div class="big">${a.form}</div><p>${esc(a.why)}</p>
         <h3>⚔ 공격</h3>${list(a.att)}<h3>🛡 수비</h3>${list(a.def)}<h3>🌦 오늘 조건</h3>${list(a.extra)}
-        <button class="btn wide" id="toLineup">⚽ 선발 라인업 짜러 가기</button><button class="btn alt" id="copyTxt">조언 글로 복사</button></section>
+        <button class="btn wide" id="toLineup">⚽ 라인업·경기 달력 보러 가기</button><button class="btn alt" id="copyTxt">조언 글로 복사</button></section>
       <section class="card"><h2>👟 축구화</h2><div class="big">${a.shoe}</div><p>${esc(a.shoeWhy)}</p></section>`;
       $('#copyTxt').onclick = () => copy([`[부팜FC 수석코치 박감독] ${a.form} (상대 ${q.opp} · ${q.weather} · ${q.pitch})`,
         '공격: ' + a.att.join(' / '), '수비: ' + a.def.join(' / '), '축구화: ' + a.shoe].join('\n'));
@@ -120,12 +121,85 @@
   // 끌기 중에는 화면이 밀리지 않게
   view.addEventListener('touchmove', e => { if (dragging) e.preventDefault(); }, { passive: false });
   view.addEventListener('contextmenu', e => { if (e.target.closest('[data-who]')) e.preventDefault(); });
+  const dlabel = d => { const x = new Date(d + 'T00:00'); return `${x.getMonth() + 1}월 ${x.getDate()}일`; };
+  const lineText = (form, qs) => [`[부팜FC 선발] ${form}`, ...qs.map((x, n) => `${n + 1}쿼터: ` + x.line.map(s => `${s.pos} ${s.p ? s.p.name : '-'}${s.off ? '*' : ''}`).join(' / ') + (x.rest.length ? `\n  쉼: ${x.rest.map(p => p.name).join(', ')}` : ''))].join('\n');
+  const lineFiles = (a, qs) => qs.map((x, n) => { const cv = document.createElement('canvas'); drawLineup(cv, a, x, n + 1); return png(cv, `bupamfc_${n + 1}Q.png`); });
+  // 선수들이 보는 화면: 발표된 라인업만 보여 준다
   function lineupTab() {
+    const L = Line.get(), all = players(), by = id => all.find(p => p.id === id) || null;
+    let a = null, qs = null;
+    if (L.st === 'open') {
+      a = { form: L.form, weather: L.weather };
+      qs = L.q.map((row, n) => ({ line: Coach.FORMS[L.form].map((s, i) => ({ pos: s[0], x: s[1], y: s[2], p: by((row[i] || [])[0]), off: !!(row[i] || [])[1] })), rest: L.rest[n].map(by).filter(Boolean) }));
+    }
+    view.innerHTML = (qs ? `<section class="card"><h2>📢 발표된 라인업 <span class="tag">${dlabel(L.date)} 경기</span></h2>
+        <div class="qtabs">${[0, 1, 2, 3].map(n => `<button class="chip" data-q4="${n}">${n + 1}쿼터</button>`).join('')}</div>
+        <canvas class="pitch" id="board"></canvas>
+        <p class="muted">* 는 원래 자리가 아닌 선수예요.</p>
+        <button class="btn" id="sendImg">선발 그림 4장 보내기</button><button class="btn alt" id="copyTxt">글로 복사</button></section>`
+      : L.st === 'hold' ? `<section class="card"><h2>선발 라인업</h2><div class="hold">🔒 라인업 발표 전이에요<small>${dlabel(L.date)} 경기 · 곧 발표돼요!</small></div></section>`
+      : '<section class="card"><h2>선발 라인업</h2><p class="muted">아직 발표된 라인업이 없어요. 관리자가 발표하면 여기에 나와요.</p></section>')
+      + '<section class="card" id="cal"></section>';
+    const draw = () => {
+      if (!qs) return;
+      view.querySelectorAll('[data-q4]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.q4 === quarter));
+      drawLineup($('#board'), a, qs[quarter], quarter + 1);
+    };
+    view.onclick = e => {
+      const b = e.target.closest('button'); if (!b || !qs) return;
+      if (b.dataset.q4) { quarter = +b.dataset.q4; draw(); }
+      else if (b.id === 'copyTxt') copy(lineText(a.form, qs));
+      else if (b.id === 'sendImg') shareAll(lineFiles(a, qs), `부팜FC ${a.form} 1~4쿼터 선발`);
+    };
+    draw();
+    Sched.mount($('#cal'), { toast, copy }, false);
+  }
+
+  // ---------- 관리자 모드 ----------
+  function adminDoor() {
+    view.onchange = view.onpointerdown = null;
+    view.innerHTML = `<section class="card"><h2>🔧 관리자 모드</h2>
+      <p class="muted">경기일 추가, 라인업 짜기·홀드·발표는 관리자만 해요.</p>
+      <label>관리자 번호 10자리<input id="admnum" inputmode="numeric" autocomplete="off" maxlength="14"></label>
+      <button class="btn wide" id="admin">들어가기</button></section>`;
+    view.onclick = async e => {
+      const b = e.target.closest('#admin'); if (!b) return;
+      const k = $('#admnum').value.replace(/\D/g, '');
+      if (k.length !== 10) return toast('번호 10자리를 넣어 주세요');
+      b.disabled = true;
+      const r = await Admin.login(k);
+      toast(r === 'ok' ? '관리자 모드로 들어왔어요' : r === 'denied' ? '번호가 맞지 않아요' : '인터넷을 확인해 주세요');
+      if (current === 'admin') adminTab();
+    };
+  }
+  async function adminAct(act, a, qs, present) {
+    if (act === 'out') { Admin.logout(); return adminTab(); }
+    const date = (Sched.next() || {}).date || new Date().toLocaleDateString('sv');
+    let d;
+    if (act === 'hold') d = { st: 'hold', date, at: Date.now() };
+    else if (act === 'clear') { if (!confirm('올라가 있는 라인업(또는 홀드)을 내릴까요?')) return; d = {}; }
+    else {
+      if (!present.size) return toast('오늘 온 사람을 먼저 골라 주세요');
+      if (!confirm(`${present.size}명으로 짠 1~4쿼터 라인업을 지금 발표할까요? 모두에게 보여요.`)) return;
+      d = { st: 'open', date, form: a.form, weather: q.weather, q: qs.map(x => x.line.map(s => [s.p ? s.p.id : '', s.off ? 1 : 0])), rest: qs.map(x => x.rest.map(p => p.id)), at: Date.now() };
+    }
+    const r = await Line.put(d);
+    toast(r === 'ok' ? { hold: '홀드했어요. 선수들에게는 "발표 전"으로 보여요', open: '발표했어요!', clear: '내렸어요' }[act] : r === 'denied' ? '관리자 번호를 다시 확인해 주세요' : '인터넷이 안 돼서 못 했어요');
+    if (r === 'denied') Admin.logout();
+    if (current === 'admin') adminTab();
+  }
+  function adminTab() {
+    if (!Admin.key()) return adminDoor();
+    const L = Line.get();
     const all = players().filter(p => !p.rest);
     const present = new Set((S.present || []).filter(id => all.some(p => p.id === id)));
     const byPos = GROUPS.map(([g, keys]) => [g, all.filter(p => keys.includes(p.pos[0]))]).concat([['자리 미정', all.filter(p => !POSNAME[p.pos[0]])]]).filter(x => x[1].length);
     let a, qs;
     view.innerHTML = `
+    <section class="card"><h2>🔧 관리자 모드 <button class="chip" data-adm="out">나가기</button></h2>
+      <p>선수들에게 보이는 것: <b>${L.st === 'open' ? `📢 발표된 라인업 (${dlabel(L.date)} 경기)` : L.st === 'hold' ? `🔒 발표 전 (${dlabel(L.date)} 경기)` : '아무것도 없음'}</b></p>
+      <p class="muted">아래에서 온 사람을 골라 라인업을 짜세요. 짜는 동안은 이 휴대폰에만 있고, '라인업 발표'를 눌러야 선수들에게 보여요. '홀드'는 "발표 전이에요"라는 알림만 띄워요.</p>
+      <button class="btn" data-adm="hold">🔒 홀드</button><button class="btn" data-adm="open">📢 라인업 발표</button><button class="btn alt" data-adm="clear">내리기</button></section>
     <div class="lineup">
       <section class="card" data-drop="out"><h2>선발 라인업</h2>
         <p class="muted">오늘 온 사람을 누르거나 '오늘 온 사람' 칸·운동장으로 끌어다 놓으세요 (휴대폰은 꾹 눌렀다 끌기). 다시 누르면 빠져요.</p>
@@ -157,7 +231,8 @@
     view.onchange = e => { if (e.target.id === 'form') { S.form = e.target.value; keep(); draw(); } };
     view.onclick = e => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.who) { if (b.dataset.who !== draggedId || Date.now() - draggedAt > 400) set(b.dataset.who, !present.has(b.dataset.who)); }
+      if (b.dataset.adm) adminAct(b.dataset.adm, a, qs, present);
+      else if (b.dataset.who) { if (b.dataset.who !== draggedId || Date.now() - draggedAt > 400) set(b.dataset.who, !present.has(b.dataset.who)); }
       else if (b.dataset.q4) { quarter = +b.dataset.q4; draw(); }
       else if (b.id === 'all' || b.id === 'none') { present.clear(); if (b.id === 'all') all.forEach(p => present.add(p.id)); S.present = [...present]; keep(); draw(); }
       else if (b.id === 'copyTxt') copy([`[부팜FC 선발] ${a.form}`, ...qs.map((x, n) => `${n + 1}쿼터: ` + x.line.map(s => `${s.pos} ${s.p ? s.p.name : '-'}${s.off ? '*' : ''}`).join(' / ') + (x.rest.length ? `\n  쉼: ${x.rest.map(p => p.name).join(', ')}` : ''))].join('\n'));
@@ -191,7 +266,7 @@
       addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end);
     };
     draw();
-    Sched.mount($('#cal'), { toast, copy });
+    Sched.mount($('#cal'), { toast, copy }, true);
   }
   function drawLineup(cv, a, quarter, no) {
     const { line, rest } = quarter;
@@ -203,7 +278,7 @@
     g.strokeRect(150, 50, 300, 110); g.strokeRect(150, 680, 300, 110);
     g.fillStyle = '#12332c'; g.fillRect(0, 0, 600, 40);
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#5ff0cc'; g.font = 'bold 22px Galmuri11, sans-serif';
-    g.fillText(`부팜 FC  ${no}쿼터  ·  ${a.form}  ·  ${q.weather}`, 300, 21);
+    g.fillText(`부팜 FC  ${no}쿼터  ·  ${a.form}  ·  ${a.weather || q.weather}`, 300, 21);
     for (const s of line) {
       const x = s.x * 6, y = 40 + s.y * 7.5;
       if (s.p) { const d = document.createElement('canvas'); Pixel.draw(d, charOf(s.p)); g.drawImage(d, x - 32, y - 56, 64, 80); }
@@ -438,7 +513,7 @@
     else if (b.id === 'exp') share(new Blob([JSON.stringify(S)], { type: 'application/json' }), 'bupamfc_backup.json', '부팜FC 백업');
   }
 
-  const TABS = { coach, lineup: lineupTab, tactics, squad, records };
+  const TABS = { coach, lineup: lineupTab, tactics, squad, records, admin: adminTab };
   function go(tab) {
     if (tab !== 'squad' && dlg.open) dlg.close();
     current = tab;
