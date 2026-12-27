@@ -61,14 +61,14 @@ window.Coach = (() => {
     if (p.pos.includes('GK')) return 50;
     return p.pos.some(x => NEAR[slot].includes(x)) ? 6 : 20;
   }
-  // players 는 참여 점수가 높은 순으로 뛴다
+  // 자리가 비슷하면 players 에 앞선 사람이 먼저
   function lineup(form, players) {
     const slots = FORMS[form], out = Array(slots.length).fill(null);
     const n = s => players.filter(p => p.pos.includes(s)).length;
     const order = slots.map((s, i) => i).sort((a, b) => n(slots[a][0]) - n(slots[b][0]));
     const used = new Set();
     for (const i of order) {
-      const best = players.filter(p => !used.has(p.id)).sort((a, b) => cost(a, slots[i][0]) - cost(b, slots[i][0]) || b.total - a.total)[0];
+      const best = players.filter(p => !used.has(p.id)).sort((a, b) => cost(a, slots[i][0]) - cost(b, slots[i][0]))[0];
       if (best) { out[i] = best; used.add(best.id); }
     }
     // 둘씩 바꿔서 더 나아지면 교환
@@ -76,10 +76,14 @@ window.Coach = (() => {
       if (out[a] && out[b] && cost(out[b], slots[a][0]) + cost(out[a], slots[b][0]) < cost(out[a], slots[a][0]) + cost(out[b], slots[b][0])) [out[a], out[b]] = [out[b], out[a]];
     return slots.map((s, i) => ({ pos: s[0], x: s[1], y: s[2], p: out[i], off: out[i] ? cost(out[i], s[0]) >= 6 : false }));
   }
-  // 1~4쿼터: 적게 뛴 사람 먼저, 같으면 참여 점수 순. 키퍼는 온 키퍼끼리 번갈아
+  // 1~4쿼터: 적게 뛴 사람 먼저, 같으면 날마다 바뀌는 순서. 키퍼는 온 키퍼끼리 번갈아
   function quarters(form, players) {
+    // 늘 가나다 앞사람이 더 뛰지 않게, 날짜로 순서를 섞는다 (같은 날에는 누가 봐도 같은 순서)
+    const day = new Date().toLocaleDateString('sv');
+    const luck = p => [...day + p.id].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
+    players = [...players].sort((a, b) => luck(a) - luck(b));
     const played = {}, keepers = players.filter(p => p.pos[0] === 'GK');
-    const fair = (a, b) => (played[a.id] || 0) - (played[b.id] || 0) || b.total - a.total;
+    const fair = (a, b) => (played[a.id] || 0) - (played[b.id] || 0);
     return [0, 1, 2, 3].map(q => {
       const gk = keepers.length ? keepers[q % keepers.length] : null;
       const need = gk ? 10 : 11, field = players.filter(p => !keepers.includes(p)).sort(fair).slice(0, need);

@@ -9,9 +9,7 @@ window.BUPAM={
    "pos": [
     "DM",
     "CM"
-   ],
-   "base": 5.7,
-   "games": 1
+   ]
   },
   {
    "name": "김강희",
@@ -22,9 +20,7 @@ window.BUPAM={
     "ST",
     "LW",
     "LB"
-   ],
-   "base": 15.5,
-   "games": 6
+   ]
   },
   {
    "name": "김대영",
@@ -34,9 +30,7 @@ window.BUPAM={
    "pos": [
     "CM",
     "DM"
-   ],
-   "base": 6.5,
-   "games": 2
+   ]
   },
   {
    "name": "김명한",
@@ -46,9 +40,7 @@ window.BUPAM={
    "pos": [
     "RW",
     "RB"
-   ],
-   "base": 14.3,
-   "games": 4
+   ]
   },
   {
    "name": "김민석",
@@ -60,9 +52,7 @@ window.BUPAM={
     "CM",
     "LB",
     "CB"
-   ],
-   "base": 4.2,
-   "games": 0
+   ]
   },
   {
    "name": "김민철",
@@ -71,9 +61,7 @@ window.BUPAM={
    "foot": "",
    "pos": [
     "GK"
-   ],
-   "base": 1.0,
-   "games": 0
+   ]
   },
   {
    "name": "김영근",
@@ -84,9 +72,7 @@ window.BUPAM={
     "CM",
     "DM",
     "AM"
-   ],
-   "base": 12.5,
-   "games": 5
+   ]
   },
   {
    "name": "김현태",
@@ -96,9 +82,7 @@ window.BUPAM={
    "pos": [
     "ST",
     "AM"
-   ],
-   "base": 1.5,
-   "games": 0
+   ]
   },
   {
    "name": "김휘균",
@@ -108,9 +92,7 @@ window.BUPAM={
    "pos": [
     "DM",
     "LW"
-   ],
-   "base": 6.5,
-   "games": 1
+   ]
   },
   {
    "name": "나진호",
@@ -121,9 +103,7 @@ window.BUPAM={
     "ST",
     "LW",
     "RW"
-   ],
-   "base": 0,
-   "games": 0
+   ]
   },
   {
    "name": "노유섭",
@@ -133,9 +113,7 @@ window.BUPAM={
    "pos": [
     "DM",
     "CM"
-   ],
-   "base": 19.3,
-   "games": 6
+   ]
   },
   {
    "name": "노현탁",
@@ -145,9 +123,7 @@ window.BUPAM={
    "pos": [
     "AM",
     "CM"
-   ],
-   "base": 0,
-   "games": 0
+   ]
   },
   {
    "name": "류도현",
@@ -159,9 +135,7 @@ window.BUPAM={
     "DM",
     "CB",
     "RB"
-   ],
-   "base": 0,
-   "games": 0
+   ]
   },
   {
    "name": "박재주",
@@ -172,9 +146,7 @@ window.BUPAM={
     "CB",
     "LB",
     "AM"
-   ],
-   "base": 14.8,
-   "games": 4
+   ]
   },
   {
    "name": "신필수",
@@ -184,9 +156,7 @@ window.BUPAM={
    "pos": [
     "RW",
     "LW"
-   ],
-   "base": 4.5,
-   "games": 0
+   ]
   },
   {
    "name": "오승환",
@@ -195,9 +165,7 @@ window.BUPAM={
    "foot": "",
    "pos": [
     "GK"
-   ],
-   "base": 0,
-   "games": 0
+   ]
   },
   {
    "name": "유재연",
@@ -209,9 +177,7 @@ window.BUPAM={
     "RB",
     "LW",
     "RW"
-   ],
-   "base": 0,
-   "games": 0
+   ]
   },
   {
    "name": "윤문형",
@@ -222,9 +188,7 @@ window.BUPAM={
     "LW",
     "RW",
     "RB"
-   ],
-   "base": 12.0,
-   "games": 3
+   ]
   },
   {
    "name": "이강산",
@@ -235,9 +199,7 @@ window.BUPAM={
     "LB",
     "CB",
     "CM"
-   ],
-   "base": 14.7,
-   "games": 4
+   ]
   },
   {
    "name": "이동건",
@@ -246,9 +208,7 @@ window.BUPAM={
    "foot": "",
    "pos": [
     "CB"
-   ],
-   "base": 1.0,
-   "games": 0
+   ]
   },
   {
    "name": "이세종",
@@ -260,9 +220,7 @@ window.BUPAM={
     "ST",
     "DM",
     "AM"
-   ],
-   "base": 10.0,
-   "games": 4
+   ]
   },
   {
    "name": "이현재",
@@ -272,9 +230,7 @@ window.BUPAM={
    "pos": [
     "RB",
     "LB"
-   ],
-   "base": 6.0,
-   "games": 2
+   ]
   },
   {
    "name": "이효주",
@@ -285,9 +241,7 @@ window.BUPAM={
     "LW",
     "RW",
     "ST"
-   ],
-   "base": 0,
-   "games": 0
+   ]
   },
   {
    "name": "장진권",
@@ -297,9 +251,7 @@ window.BUPAM={
    "pos": [
     "RW",
     "ST"
-   ],
-   "base": 7.5,
-   "games": 1
+   ]
   },
   {
    "name": "장희준",
@@ -310,9 +262,7 @@ window.BUPAM={
     "ST",
     "LB",
     "RB"
-   ],
-   "base": 0,
-   "games": 0
+   ]
   },
   {
    "name": "전광준",
@@ -322,9 +272,7 @@ window.BUPAM={
    "pos": [
     "CB",
     "RB"
-   ],
-   "base": 7.0,
-   "games": 2
+   ]
   },
   {
    "name": "최성진",
@@ -333,9 +281,7 @@ window.BUPAM={
    "foot": "",
    "pos": [
     "RB"
-   ],
-   "base": 6.7,
-   "games": 2
+   ]
   },
   {
    "name": "최진욱",
@@ -344,9 +290,7 @@ window.BUPAM={
    "foot": "",
    "pos": [
     "CM"
-   ],
-   "base": 1.0,
-   "games": 0
+   ]
   },
   {
    "name": "함서욱",
@@ -355,9 +299,7 @@ window.BUPAM={
    "foot": "",
    "pos": [
     "ST"
-   ],
-   "base": 7.0,
-   "games": 2
+   ]
   }
  ]
 };

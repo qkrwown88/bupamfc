@@ -10,7 +10,7 @@ window.Sync = (() => {
 
   const on = () => !!window.BUPAM_DB;
   const code = () => read(CODE, '');
-  const url = path => `${window.BUPAM_DB}/teams/${encodeURIComponent(code())}${path ? '/' + path.split('/').map(encodeURIComponent).join('/') : ''}.json`;
+  const url = (path, query = '') => `${window.BUPAM_DB}/teams/${encodeURIComponent(code())}${path ? '/' + path.split('/').map(encodeURIComponent).join('/') : ''}.json${query}`;
 
   // 남이 올린 값은 모양을 확인하고 받아요 (화면에 그대로 들어가므로)
   const num = (v, d = 0) => Number.isFinite(+v) ? +v : d;
@@ -47,15 +47,16 @@ window.Sync = (() => {
     }
   }
 
-  async function call(method, path, body) {
-    const r = await fetch(url(path), { method, body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store' });
+  async function call(method, path, body, query) {
+    const r = await fetch(url(path, query), { method, body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store' });
     if (r.status === 401 || r.status === 403) throw Object.assign(new Error('denied'), { denied: true });
     if (!r.ok) throw new Error('http ' + r.status);
     return r.json();
   }
   async function remote() {
-    const data = await call('GET', '') || {}, map = {};
-    for (const k of KINDS) Object.entries(data[k] || {}).forEach(([id, v]) => map[`${k}/${id}`] = v);
+    // 사진(photos/)까지 30초마다 받지 않도록 종류별로만 받는다
+    const data = await Promise.all(KINDS.map(k => call('GET', k))), map = {};
+    KINDS.forEach((k, i) => Object.entries(data[i] || {}).forEach(([id, v]) => map[`${k}/${id}`] = v));
     return map;
   }
   async function flush() {
@@ -113,5 +114,5 @@ window.Sync = (() => {
   const disconnect = () => [CODE, QUEUE, SHADOW].forEach(k => localStorage.removeItem(k));
   const label = () => !code() ? '연결 안 됨 · 이 기기에만 저장' : status === 'denied' ? '팀 코드가 맞지 않아요'
     : status === 'offline' ? '인터넷 연결을 기다리는 중 (올릴 것 ' + read(QUEUE, []).length + '개)' : '팀 저장소와 연결됨';
-  return { on, code, push, pull, connect, disconnect, label, flat };
+  return { on, code, push, pull, connect, disconnect, label, flat, call };
 })();
