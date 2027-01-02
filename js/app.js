@@ -38,7 +38,7 @@
     });
   }
   const LOOK = ['style', 'hair', 'skin', 'kit', 'num'];
-  const charOf = p => { const d = Prof.get(p.id) || {}; return { ...Pixel.defaults(p, p.i), ...S.chars[p.id], ...Object.fromEntries(LOOK.filter(k => d[k] != null).map(k => [k, d[k]])) }; };
+  const charOf = p => { const d = Prof.get(p.id) || {}; const c = { ...Pixel.defaults(p, p.i), ...S.chars[p.id], ...Object.fromEntries(LOOK.filter(k => d[k] != null).map(k => [k, d[k]])) }; c.kit = Pixel.kit(c.kit); return c; };
   // 내 프로필은 로그인한 본인만. 앱에서 새로 추가한 선수는 번호가 없어서 예전처럼 팀이 같이 고친다
   const mine = p => { const m = Prof.me(); return !!m && m.id === p.id; };
   const canEdit = p => mine(p) || S.extra.some(x => x.id === p.id);
@@ -285,7 +285,7 @@
     g.fillText(`부팜 FC  ${no}쿼터  ·  ${a.form}  ·  ${a.weather || q.weather}`, 300, 21);
     for (const s of line) {
       const x = s.x * 6, y = 40 + s.y * 7.5;
-      if (s.p) { const d = document.createElement('canvas'); Pixel.draw(d, charOf(s.p)); g.drawImage(d, x - 32, y - 56, 64, 80); }
+      if (s.p) { const d = document.createElement('canvas'); Pixel.draw(d, charOf(s.p)); g.drawImage(d, x - 36, y - 64, 72, 90); }
       g.fillStyle = '#12332c'; g.fillRect(x - 46, y + 26, 92, 24);
       g.fillStyle = '#fff'; g.font = '15px Galmuri11, sans-serif'; g.fillText(`${s.pos} ${s.p ? s.p.name : '빈자리'}${s.off ? '*' : ''}`, x, y + 39);
     }
@@ -365,6 +365,25 @@
     };
     if (!dlg.open) dlg.showModal();
   }
+  // 단체 사진: 뒷줄부터 그려서 앞줄이 살짝 겹치게, 맨 앞 가운데에 마스코트
+  function teamPhoto(cv, list) {
+    const per = 10, rows = []; for (let i = 0; i < list.length; i += per) rows.push(list.slice(i, i + per));
+    const W = 600, H = 96 + rows.length * 58 + 40;
+    cv.width = W; cv.height = H;
+    const g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
+    g.fillStyle = '#bfe9ff'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#fff'; [[60, 26, 70], [330, 18, 90], [500, 34, 60]].forEach(([x, y, w]) => { g.fillRect(x, y, w, 10); g.fillRect(x + 12, y - 8, w - 28, 8); });
+    for (let i = 0; i < 12; i++) { g.fillStyle = i % 2 ? '#2f9e76' : '#2a916c'; g.fillRect(i * 50, 70, 50, H - 70); }
+    g.fillStyle = '#12332c'; g.fillRect(0, 66, W, 4);
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 26px Galmuri11, sans-serif';
+    g.fillStyle = '#12332c'; g.fillText('부팜 FC', W / 2 + 2, 42); g.fillStyle = '#f7b520'; g.fillText('부팜 FC', W / 2, 40);
+    const d = document.createElement('canvas');
+    rows.forEach((row, n) => {
+      const gap = Math.min(56, (W - 40) / row.length), x0 = (W - gap * row.length) / 2 + (gap - 48) / 2, y = 62 + n * 58;
+      row.forEach((p, i) => { Pixel.draw(d, charOf(p)); g.fillStyle = 'rgba(18,51,44,.25)'; g.fillRect(x0 + i * gap + 8, y + 57, 32, 5); g.drawImage(d, x0 + i * gap, y + (i % 2) * 4, 48, 60); });
+    });
+    Pixel.tiger(d); g.drawImage(d, W / 2 - 32, H - 62, 64, 56);
+  }
   const showPlayer = () => document.getElementById('player').scrollIntoView();
   function squad() {
     const everyone = players(), all = everyone.filter(x => !x.rest), resting = everyone.filter(x => x.rest);
@@ -380,11 +399,13 @@
     const door = meP ? '<p class="muted">프로필은 본인만 바꿀 수 있어요.</p>'
       : `<label>${esc(p.name)} 본인이면 로그인 번호 10자리<input id="mynum" inputmode="numeric" autocomplete="off" maxlength="14"></label><button class="btn wide" id="login">로그인</button>`;
     view.innerHTML = `
+    <section class="card"><h2>🐯 우리 팀 단체 사진</h2><canvas class="pitch" id="team"></canvas>
+      <button class="btn" id="teamPic">단체 사진 보내기</button></section>
     <section class="card"><h2>활동 멤버 ${all.length}명</h2>
       <p class="muted">${meP ? `<b>${esc(meP.name)}</b> 님으로 로그인했어요. 내 카드를 누르면 포지션을 고르고, 아래에서 프로필을 바꿔요. <button class="chip" id="logout">로그아웃</button>` : '내 카드를 누르고 로그인 번호 10자리를 넣으면, 내 포지션과 프로필을 직접 바꿀 수 있어요. 번호는 총무에게 받으세요.'}</p>
       ${squadBoard(all)}${resting.length ? `<h3>쉬는 중 ${resting.length}명</h3><div class="grid">${resting.map(pcard).join('')}</div>` : ''}</section>
     <section class="card" id="player"><h2>${esc(p.name)} <span class="muted">${esc(p.role)}</span>${self ? ' <span class="tag">나</span>' : ''}</h2>
-      <div class="two"><div style="text-align:center"><canvas class="dot" id="me" style="width:128px;height:160px"></canvas><div>No.${esc(c.num)} · ${p.pos.join('·') || '자리 미정'}</div><div class="muted">${esc(p.foot)}${p.rest ? ' · 쉬는 중' : ''}</div></div>
+      <div class="two"><div style="text-align:center"><canvas class="dot" id="me" style="width:120px;height:150px"></canvas><div>No.${esc(c.num)} · ${p.pos.join('·') || '자리 미정'}</div><div class="muted">${esc(p.foot)}${p.rest ? ' · 쉬는 중' : ''}</div></div>
       <div>${p.say ? `<p>“${esc(p.say)}”</p>` : ''}${edit ? looks : door}</div></div>
       ${self ? `<div class="two"><label>주발<select data-f="foot">${['', '오른발', '왼발', '양발'].map(f => `<option value="${f}"${f === p.foot ? ' selected' : ''}>${f || '안 적음'}</option>`).join('')}</select></label>
         <label>한마디<input data-f="say" maxlength="40" value="${esc(p.say)}" placeholder="예) 왼발의 마법사"></label></div>
@@ -398,7 +419,7 @@
       <label>자리<select id="np">${options(['ST', 'LW', 'RW', 'AM', 'CM', 'DM', 'CB', 'LB', 'RB', 'GK'])}</select></label>
       <button class="btn" id="add">선수 추가</button>
     </section>`;
-    Pixel.draw($('#me'), c); paint(view);
+    Pixel.draw($('#me'), c); paint(view); teamPhoto($('#team'), all);
     view.onchange = e => {
       const t = e.target, k = t.dataset.c;
       if (k) setProf(p, { [k]: ['style', 'hair', 'skin'].includes(k) ? +t.value : t.value });
@@ -410,6 +431,7 @@
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.p) { sel = b.dataset.p; const y = scrollY; squad(); scrollTo(0, y); canEdit(players().find(x => x.id === sel)) ? posBox(sel) : showPlayer(); }
       else if (b.id === 'editpos') posBox(p.id);
+      else if (b.id === 'teamPic') shareAll([png($('#team'), 'bupamfc_team.png')], '부팜FC 단체 사진');
       else if (b.dataset.rest) { setProf(p, { rest: b.dataset.rest === '1' }); squad(); }
       else if (b.id === 'logout') { Prof.logout(); squad(); toast('로그아웃했어요'); }
       else if (b.id === 'login') {
@@ -426,7 +448,7 @@
         const cv = document.createElement('canvas'); cv.width = 400; cv.height = 280;
         const g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
         g.fillStyle = '#12332c'; g.fillRect(0, 0, 400, 280); g.fillStyle = '#d9f7ee'; g.fillRect(8, 8, 384, 264);
-        g.drawImage($('#me'), 136, 60, 128, 160);
+        g.drawImage($('#me'), 140, 65, 120, 150);
         g.fillStyle = '#12332c'; g.textAlign = 'center'; g.font = 'bold 26px Galmuri11, sans-serif';
         g.fillText(`${p.name}  No.${c.num}`, 200, 40); g.font = '16px Galmuri11, sans-serif';
         g.fillText(`부팜 FC · ${p.pos.join('·')}`, 200, 252);
