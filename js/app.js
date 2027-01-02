@@ -86,6 +86,7 @@
   const q = { opp: '모름', traits: [], weather: '맑음', pitch: '인조잔디(보통)', score: '경기 전·동점' };
   function coach() {
     view.innerHTML = `
+    <figure class="cover"><img src="cover.jpg" alt="노랑 검정 호랑이 줄무늬 유니폼을 입은 블록 모양 선수들이 공을 몰고 달리는 그림" width="960" height="540"><figcaption>우리는 부팜 FC! <small>AI로 그린 연출 그림</small></figcaption></figure>
     <section class="card"><h2>상대와 오늘 조건</h2>
       <div class="two">
         <label>상대 포메이션<select data-q="opp">${options(Coach.OPP, q.opp)}</select></label>
