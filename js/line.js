@@ -55,3 +55,43 @@ window.Line = (() => {
   const put = d => send(Admin.key(), d);
   return { get, pull, put, send };
 })();
+
+// 참석 기록: att/d = { '2027-01-10': [선수 id, ...] }. 2027-01-01 부터 쌓는다. 누구나 읽고, 관리자 번호가 맞아야 쓴다.
+window.Att = (() => {
+  const CACHE = 'bupamfc-att', START = '2027-01-01';
+  const url = tail => `${window.BUPAM_DB}/att${tail}.json`;
+  function clean(v) {
+    const out = {};
+    if (v && typeof v === 'object') for (const [d, ids] of Object.entries(v))
+      if (/^\d{4}-\d\d-\d\d$/.test(d) && d >= START && Array.isArray(ids)) out[d] = [...new Set(ids.map(x => String(x ?? '').slice(0, 40)).filter(Boolean))].slice(0, 80);
+    return out;
+  }
+  let A = {};
+  try { A = clean(JSON.parse(localStorage.getItem(CACHE))); } catch (e) {}
+  const get = () => A;
+  const of = pid => Object.keys(A).filter(d => A[d].includes(pid)).sort();
+  async function pull() {
+    if (!window.BUPAM_DB) return false;
+    try {
+      const r = await fetch(url('/d'), { cache: 'no-store' }); if (!r.ok) return false;
+      const v = await r.json(), next = clean(typeof v === 'string' ? JSON.parse(v) : {}), changed = JSON.stringify(next) !== JSON.stringify(A);
+      A = next; localStorage.setItem(CACHE, JSON.stringify(A));
+      return changed;
+    } catch (e) { return false; }
+  }
+  // 그날 온 사람을 통째로 적는다 (ids 가 비면 그날 기록을 지움). 먼저 최신 기록을 받아 와서 다른 날 기록을 덮지 않는다
+  async function put(date, ids) {
+    const k = Admin.key(); if (!window.BUPAM_DB || !k) return 'denied';
+    if (!/^\d{4}-\d\d-\d\d$/.test(date) || date < START) return 'early';
+    try {
+      const r0 = await fetch(url('/d'), { cache: 'no-store' }); if (!r0.ok) return 'offline';
+      const v = await r0.json(), next = clean(typeof v === 'string' ? JSON.parse(v) : {});
+      if (ids.length) next[date] = ids; else delete next[date];
+      const r = await fetch(url(''), { method: 'PUT', body: JSON.stringify({ d: JSON.stringify(clean(next)), s: { [k]: { '.sv': 'timestamp' } } }) });
+      if (!r.ok) return r.status === 401 || r.status === 403 ? 'denied' : 'offline';
+      A = clean(next); localStorage.setItem(CACHE, JSON.stringify(A));
+      return 'ok';
+    } catch (e) { return 'offline'; }
+  }
+  return { START, get, of, pull, put };
+})();

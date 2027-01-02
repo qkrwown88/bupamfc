@@ -14,7 +14,7 @@
   async function refresh() {
     // 셋을 한꺼번에 받는다 (프로필 29건을 기다리느라 라인업이 늦게 뜨지 않게)
     const first = !pulled; pulled = true;
-    const got = await Promise.all([Sync.pull(S), Prof.pull(BUPAM.players.map(p => p.id), first), Line.pull()]);
+    const got = await Promise.all([Sync.pull(S), Prof.pull(BUPAM.players.map(p => p.id), first), Line.pull(), Att.pull()]);
     if (got[0]) keep();
     const changed = got.some(Boolean);
     const el = document.getElementById('syncState'); if (el) el.textContent = Sync.label();
@@ -181,6 +181,16 @@
     if (act === 'out') { Admin.logout(); return adminTab(); }
     const date = (Sched.next() || {}).date || new Date().toLocaleDateString('sv');
     let d;
+    if (act === 'att') {
+      if (!present.size) return toast('참석한 사람을 먼저 골라 주세요');
+      if (date < Att.START) return toast('참석 기록은 2027년 1월 1일 경기부터 쌓여요');
+      if (!confirm(`${dlabel(date)} 참석 ${present.size}명으로 기록할까요? 같은 날 기록이 있으면 이 명단으로 바뀌어요.`)) return;
+      const r = await Att.put(date, [...present]);
+      toast(r === 'ok' ? `${dlabel(date)} 참석 ${present.size}명을 기록했어요` : r === 'denied' ? '관리자 번호를 다시 확인해 주세요' : '인터넷이 안 돼서 못 했어요');
+      if (r === 'denied') Admin.logout();
+      if (current === 'admin') adminTab();
+      return;
+    }
     if (act === 'hold') d = { st: 'hold', date, at: Date.now() };
     else if (act === 'clear') { if (!confirm('올라가 있는 라인업(또는 홀드)을 내릴까요?')) return; d = {}; }
     else {
@@ -189,7 +199,10 @@
       d = { st: 'open', date, form: a.form, weather: q.weather, q: qs.map(x => x.line.map(s => [s.p ? s.p.id : '', s.off ? 1 : 0])), rest: qs.map(x => x.rest.map(p => p.id)), at: Date.now() };
     }
     const r = await Line.put(d);
-    toast(r === 'ok' ? { hold: '홀드했어요. 선수들에게는 "발표 전"으로 보여요', open: '발표했어요!', clear: '내렸어요' }[act] : r === 'denied' ? '관리자 번호를 다시 확인해 주세요' : '인터넷이 안 돼서 못 했어요');
+    // 발표하면 그날 참석 기록도 같이 남긴다
+    let att = '';
+    if (r === 'ok' && act === 'open' && date >= Att.START) att = (await Att.put(date, [...present])) === 'ok' ? ' 참석 기록도 남겼어요' : ' (참석 기록은 못 남겼어요. 참석 기록 버튼을 눌러 주세요)';
+    toast(r === 'ok' ? { hold: '홀드했어요. 선수들에게는 "발표 전"으로 보여요', open: '발표했어요!' + att, clear: '내렸어요' }[act] : r === 'denied' ? '관리자 번호를 다시 확인해 주세요' : '인터넷이 안 돼서 못 했어요');
     if (r === 'denied') Admin.logout();
     if (current === 'admin') adminTab();
   }
@@ -204,7 +217,9 @@
     <section class="card"><h2>🔧 관리자 모드 <button class="chip" data-adm="out">나가기</button></h2>
       <p>선수들에게 보이는 것: <b>${L.st === 'open' ? `📢 발표된 라인업 (${dlabel(L.date)} 경기)` : L.st === 'hold' ? `🔒 발표 전 (${dlabel(L.date)} 경기)` : '아무것도 없음'}</b></p>
       <p class="muted">아래에서 온 사람을 골라 라인업을 짜세요. 짜는 동안은 이 휴대폰에만 있고, '라인업 발표'를 눌러야 선수들에게 보여요. '홀드'는 "발표 전이에요"라는 알림만 띄워요.</p>
-      <button class="btn" data-adm="hold">🔒 홀드</button><button class="btn" data-adm="open">📢 라인업 발표</button><button class="btn alt" data-adm="clear">내리기</button></section>
+      <button class="btn" data-adm="hold">🔒 홀드</button><button class="btn" data-adm="open">📢 라인업 발표</button><button class="btn alt" data-adm="clear">내리기</button>
+      <p class="muted">참석 기록: 라인업을 발표하면 그날 온 사람이 자동으로 기록돼요. 발표 없이 기록만 하려면 아래에서 사람을 고르고 누르세요. 날짜는 달력의 다음 경기일(없으면 오늘)이에요.</p>
+      <button class="btn alt" data-adm="att">✅ 참석 기록만 남기기</button> <span class="tag">${(Att.get()[(Sched.next() || {}).date || new Date().toLocaleDateString('sv')] || []).length}명 기록됨</span></section>
     <div class="lineup">
       <section class="card" data-drop="out"><h2>선발 라인업</h2>
         <p class="muted">참여 선수를 누르면 1~4쿼터에 자동으로 배정돼요. '오늘 온 사람' 칸·운동장으로 끌어다 놓으세요 (휴대폰은 꾹 눌렀다 끌기). 다시 누르면 빠져요.</p>
@@ -382,6 +397,8 @@
     const sprite = seat.map(mk), boss = staff.map(s => mk(s.p));
     const tig = document.createElement('canvas'); Pixel.tiger(tig);
     const ink = '#1b1b1f', YEL = '#f7b520', BLK = '#1b1b1f';
+    const { SW, SH, SPLIT } = Pixel, Z = 48 / SW;
+    const half = (g, d, x, y, up) => { g.drawImage(d, 0, SPLIT, SW, SH - SPLIT, x, y + SPLIT * Z, 48, (SH - SPLIT) * Z); g.drawImage(d, 0, 0, SW, SPLIT + 1, x, y + up, 48, (SPLIT + 1) * Z); };
     const breath = (n, k, fast) => { const ph = Math.sin(2 * Math.PI * (((fast ? 2 : 1) * n + k * 5) % 12) / 12); return [ph > 0.4 ? -2 : ph > -0.4 ? -1 : 0, ph]; };
     const tiger = (g, x, y, w, h) => { g.fillStyle = YEL; g.fillRect(x, y, w, h); g.fillStyle = BLK; for (let i = -h; i < w; i += 12) { g.beginPath(); g.moveTo(x + Math.max(0, i), y + (i < 0 ? -i : 0)); g.lineTo(x + Math.min(w, i + h), y + Math.min(h, h - (i + h - Math.min(w, i + h)))); g.lineTo(x + Math.min(w, i + h + 5), y + Math.min(h, h - (i + h + 5 - Math.min(w, i + h + 5)))); g.lineTo(x + Math.max(0, i + 5), y + (i + 5 < 0 ? -i - 5 : 0)); g.fill(); } };
     function frame(g, n) {
@@ -418,7 +435,7 @@
       staff.forEach((s, i) => {
         const x = [cx - 176, cx - 116, cx + 68, cx + 128][i], y = 182, [up] = breath(n, i + 40);
         g.fillStyle = 'rgba(18,51,44,.2)'; g.fillRect(x + 8, y + 58, 32, 5);
-        g.drawImage(boss[i], 0, 22, 24, 8, x, y + 44, 48, 16); g.drawImage(boss[i], 0, 0, 24, 23, x, y + up, 48, 46);
+        half(g, boss[i], x, y, up);
         g.fillStyle = BLK; g.fillRect(x - 4, y + 64, 56, 28); g.fillStyle = YEL; g.font = 'bold 11px Galmuri11, sans-serif'; g.fillText(s.role, x + 24, y + 71);
         g.fillStyle = '#fff'; g.font = '12px Galmuri11, sans-serif'; g.fillText(s.p.name, x + 24, y + 84);
       });
@@ -429,8 +446,7 @@
         g.fillStyle = '#8d8779'; g.fillRect(x0 + 4, y + 60, 6, 12); g.fillRect(x0 + gap * row.length - 10, y + 60, 6, 12);
         row.forEach((p, i) => {
           const k = r * per + i, x = x0 + i * gap + 7, pant = k % 3 === 0, [up, ph] = breath(n, k, pant);
-          g.drawImage(sprite[k], 0, 22, 24, 8, x, y + 44, 48, 16);        // 다리는 그대로
-          g.drawImage(sprite[k], 0, 0, 24, 23, x, y + up, 48, 46);        // 머리·몸이 오르내린다
+          half(g, sprite[k], x, y, up);                                   // 다리는 그대로, 머리·몸이 오르내린다
           if (pant) {
             if (ph < -0.4) { g.fillStyle = '#fff'; g.fillRect(x + 32, y + 26, 4, 2); g.fillRect(x + 38, y + 24, 3, 3); }   // 헉헉 입김
             g.fillStyle = '#4aa8ff'; g.fillRect(x + 42, y + 8 + ((n + k) % 6) * 2, 2, 3);                                   // 땀방울
@@ -452,6 +468,15 @@
     const L = locker(list), cv = document.createElement('canvas'); cv.width = L.W; cv.height = L.H;
     const g = cv.getContext('2d', { willReadFrequently: true });
     return Gif.encode([...Array(12).keys()].map(n => { L.frame(g, n); return g.getImageData(0, 0, L.W, L.H); }), Array(12).fill(13));
+  }
+  // 참석 도장판: 2027.1.1 부터 참석할 때마다 도장이 하나씩 쌓인다
+  function stampCard(p) {
+    const days = Att.of(p.id), total = Object.keys(Att.get()).length, slots = Math.max(10, Math.ceil((days.length + 1) / 5) * 5);
+    const cell = i => days[i] ? `<div class="stamp on"><b>🐯</b>${+days[i].slice(5, 7)}/${+days[i].slice(8)}<small>${days[i].slice(2, 4)}년</small></div>` : `<div class="stamp">${i + 1}</div>`;
+    return `<div class="stamps"><h3>📅 참석 기록 <span class="tag">2027.1.1부터 시작</span></h3>
+      <p><span class="big">${days.length}번</span> 참석${total ? ` <span class="muted">· 기록된 경기 ${total}번 중 (${Math.round(days.length / total * 100)}%)</span>` : ''}</p>
+      <div class="stampgrid">${[...Array(slots).keys()].map(cell).join('')}</div>
+      <p class="muted">${days.length ? '최근: ' + days.slice(-1)[0] : '아직 도장이 없어요. 경기에 오면 관리자가 찍어 줘요.'}</p></div>`;
   }
   const showPlayer = () => document.getElementById('player').scrollIntoView();
   function squad() {
@@ -482,6 +507,7 @@
         <label>한마디<input data-f="say" maxlength="40" value="${esc(p.say)}" placeholder="예) 왼발의 마법사"></label></div>
         <label>요즘 활동</label><div class="chips"><button class="chip" data-rest="0" aria-pressed="${!p.rest}">🏃 활동 중</button><button class="chip" data-rest="1" aria-pressed="${p.rest}">😴 쉬는 중</button></div>
         <p class="muted">쉬는 중으로 두면 라인업 명단에서 빠져요.</p>` : ''}
+      ${stampCard(p)}
       ${edit ? '<button class="btn wide" id="editpos">가능 포지션 고르기</button>' : ''}
       <button class="btn" id="card">선수 카드 보내기</button>
     </section>
