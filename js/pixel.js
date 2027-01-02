@@ -15,52 +15,56 @@ window.Pixel = (() => {
     const h = hash(p.name);
     return { skin: h % 3, hair: [0, 0, 1, 0, 1][i % 5], style: START[i % 9], face: (i * 7 + 3) % 16, kit: p.pos[0] === 'GK' ? KEEPER : TEAM, num: i + 1 };
   }
-  // 24 x 30 도트. 머리를 크게 그린 꼬마 캐릭터
+  // 24 x 30 도트. 옛 RPG 풍: 3등신쯤, 진한 테두리와 한쪽 명암. 22번째 줄부터 바지·다리 (라커룸 그림이 이 줄에서 나눠 그림)
+  const SKIN_D = ['#e6b08a', '#cf9a70', '#ad7a50', '#7a5232'];
+  const HAIR_L = ['#4a505c', '#94623c', '#f2c76a', '#eef1f5', '#ff8a80', '#5fc4ad'];
   function draw(cv, c) {
     cv.width = 24; cv.height = 30;
     const g = cv.getContext('2d');
     const r = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
-    const ink = '#12332c', skin = SKIN[c.skin], hair = HAIR[c.hair], shirt = kit(c.kit), s = +c.style;
-    c = { ...c, face: +c.face || 0 };
-    const e = (c.face >> 2) & 3, m = c.face & 3;
-    if (s === 5) r(4, 4, 16, 14, hair);                                   // 긴머리는 뒤로 넘어간 머리부터
-    if (s === 7) { r(3, 2, 18, 8, hair); r(5, 0, 14, 3, hair); }          // 곱슬은 머리 뒤로 풍성하게
-    r(5, 1, 14, 15, ink); r(4, 3, 16, 11, ink);                           // 머리 테두리
-    r(6, 2, 12, 13, skin); r(5, 4, 14, 9, skin);
-    if (s !== 3 && s !== 8) r(6, 2, 12, 3, hair);
-    if (s === 0) { r(5, 4, 2, 3, hair); r(17, 4, 2, 3, hair); }
-    if (s === 1) { r(5, 4, 14, 3, hair); }
-    if (s === 2) { r(7, 0, 2, 2, hair); r(11, 0, 2, 2, hair); r(15, 0, 2, 2, hair); r(5, 4, 2, 2, hair); r(17, 4, 2, 2, hair); }
-    if (s === 4) { r(5, 5, 14, 1, '#ff6b81'); }
-    if (s === 5) { r(5, 4, 2, 10, hair); r(17, 4, 2, 10, hair); }
-    if (s === 6) { r(5, 4, 8, 2, hair); r(5, 6, 4, 1, hair); r(17, 4, 2, 3, hair); }                       // 가르마
-    if (s === 7) { r(5, 4, 14, 2, hair); r(6, 6, 2, 1, hair); r(10, 6, 2, 1, hair); r(14, 6, 2, 1, hair); } // 곱슬
-    if (s === 8) { r(10, 0, 4, 6, hair); r(9, 1, 6, 2, hair); }                                            // 모히칸
-    if (s === 9) { r(7, 0, 10, 2, hair); r(9, -1, 6, 1, hair); r(5, 4, 1, 2, hair); r(18, 4, 1, 2, hair); } // 투블럭
-    if (s === 10) { r(5, 4, 14, 2, hair); r(6, 6, 12, 1, hair); r(5, 6, 1, 3, hair); r(18, 6, 1, 3, hair); } // 앞머리
-    if (s === 11) { r(7, 1, 10, 1, hair); r(9, 0, 6, 1, hair); r(5, 4, 1, 3, hair); r(18, 4, 1, 3, hair); r(16, 0, 2, 2, hair); } // 올백 + 삐친 머리
+    const ink = '#1b1b1f', skin = SKIN[c.skin], dark = SKIN_D[c.skin] || SKIN_D[0], hair = HAIR[c.hair], lite = HAIR_L[c.hair] || hair, shirt = kit(c.kit), s = +c.style;
+    const face = +c.face || 0, e = (face >> 2) & 3, m = face & 3;
+    if (s === 5) r(5, 3, 14, 11, hair);                                   // 긴머리는 어깨까지
+    if (s === 7) r(5, 0, 14, 7, hair);                                    // 곱슬은 풍성하게
+    r(7, 0, 10, 12, ink); r(6, 1, 12, 10, ink);                           // 머리 테두리
+    r(8, 1, 8, 10, skin); r(7, 2, 10, 8, skin);
+    r(16, 3, 1, 7, dark); r(8, 10, 8, 1, dark);                           // 얼굴 명암
+    if (s !== 3 && s !== 8) { r(8, 1, 8, 2, hair); r(7, 2, 10, 2, hair); r(9, 2, 3, 1, lite); }
+    if (s === 0) { r(7, 4, 1, 2, hair); r(16, 4, 1, 2, hair); }
+    if (s === 1) { r(7, 4, 10, 1, hair); r(7, 5, 1, 2, hair); r(16, 5, 1, 2, hair); }
+    if (s === 2) { r(8, 0, 2, 1, hair); r(11, 0, 2, 1, hair); r(14, 0, 2, 1, hair); r(7, 4, 1, 1, hair); r(16, 4, 1, 1, hair); }
+    if (s === 4) { r(7, 4, 10, 1, '#ff6b81'); }
+    if (s === 5) { r(7, 4, 1, 7, hair); r(16, 4, 1, 7, hair); }
+    if (s === 6) { r(7, 4, 5, 1, hair); r(7, 5, 2, 1, hair); r(16, 4, 1, 2, hair); }                       // 가르마
+    if (s === 7) { r(7, 4, 10, 1, hair); r(8, 5, 1, 1, hair); r(11, 5, 1, 1, hair); r(14, 5, 1, 1, hair); r(6, 2, 1, 4, lite); } // 곱슬
+    if (s === 8) { r(11, 0, 2, 4, hair); r(11, 0, 1, 2, lite); }                                           // 모히칸
+    if (s === 9) { r(8, 0, 8, 1, hair); r(9, 0, 3, 1, lite); }                                             // 투블럭
+    if (s === 10) { r(7, 4, 10, 1, hair); r(8, 5, 8, 1, hair); r(7, 5, 1, 2, hair); r(16, 5, 1, 2, hair); } // 앞머리
+    if (s === 11) { r(8, 0, 8, 1, hair); r(15, 0, 2, 1, lite); r(7, 4, 1, 2, hair); r(16, 4, 1, 2, hair); } // 올백
     const eye = x => {
-      if (e === 0) { r(x, 8, 2, 3, ink); r(x, 8, 1, 1, '#fff'); }                       // 초롱
-      if (e === 1) { r(x, 9, 2, 1, ink); r(x - 1, 10, 1, 1, ink); r(x + 2, 10, 1, 1, ink); } // 웃는 눈
-      if (e === 2) { r(x, 9, 2, 2, ink); r(x, 7, 2, 1, hair); }                         // 콩알 + 눈썹
+      if (e === 0) { r(x, 6, 2, 2, ink); r(x, 6, 1, 1, '#fff'); }                       // 초롱
+      if (e === 1) { r(x, 7, 2, 1, ink); }                                               // 웃는 눈
+      if (e === 2) { r(x, 6, 1, 2, ink); r(x, 5, 2, 1, hair); }                          // 콩알 + 눈썹
     };
-    if (e === 3) { r(8, 8, 2, 3, ink); r(8, 8, 1, 1, '#fff'); r(14, 10, 2, 1, ink); r(13, 9, 1, 1, ink); r(16, 9, 1, 1, ink); } // 윙크
-    else { eye(8); eye(14); }
-    r(5, 11, 3, 1, '#ff9d9d'); r(16, 11, 3, 1, '#ff9d9d');                // 볼터치
-    if (m === 0) r(11, 12, 2, 1, '#c4605a');                              // 얌전
-    if (m === 1) { r(10, 12, 4, 1, ink); r(11, 13, 2, 1, '#ff7b8a'); }    // 활짝
-    if (m === 2) { r(10, 12, 1, 1, ink); r(13, 12, 1, 1, ink); r(11, 13, 2, 1, ink); } // 씨익
-    if (m === 3) r(11, 12, 2, 2, '#c4605a');                              // 오!
-    r(6, 16, 12, 10, ink); r(3, 16, 18, 6, ink);                          // 몸 테두리
-    r(7, 16, 10, 6, shirt); r(4, 17, 3, 3, shirt); r(17, 17, 3, 3, shirt);
-    for (let x = 7; x < 17; x++) for (let y = 16; y < 22; y++) if ((x + 2 * y) % 6 < 2) r(x, y, 1, 1, STRIPE);   // 호랑이 줄무늬
-    r(5, 18, 1, 1, STRIPE); r(18, 18, 1, 1, STRIPE);
-    r(10, 16, 4, 1, '#e8502a'); r(14, 18, 1, 1, '#fff');                  // 주황 깃, 가슴 마크
-    r(4, 20, 3, 1, skin); r(17, 20, 3, 1, skin);
-    r(7, 22, 10, 3, STRIPE);                                               // 검정 바지
+    if (e === 3) { r(9, 6, 2, 2, ink); r(9, 6, 1, 1, '#fff'); r(13, 7, 2, 1, ink); }     // 윙크
+    else { eye(9); eye(13); }
+    r(8, 8, 1, 1, '#ff9d9d'); r(15, 8, 1, 1, '#ff9d9d');                  // 볼터치
+    if (m === 0) r(11, 9, 2, 1, '#c4605a');                               // 얌전
+    if (m === 1) { r(10, 9, 4, 1, '#8a2f2f'); }                           // 활짝
+    if (m === 2) { r(11, 9, 3, 1, ink); r(14, 8, 1, 1, ink); }            // 씨익
+    if (m === 3) r(11, 8, 2, 2, '#8a2f2f');                               // 오!
+    r(6, 12, 12, 11, ink); r(3, 12, 18, 9, ink);                          // 몸 테두리
+    r(10, 11, 4, 1, dark);                                                // 목
+    r(7, 12, 10, 10, shirt); r(4, 13, 3, 4, shirt); r(17, 13, 3, 4, shirt);
+    for (let x = 7; x < 17; x++) for (let y = 12; y < 22; y++) if ((x + 2 * y) % 6 < 2) r(x, y, 1, 1, STRIPE);   // 호랑이 줄무늬
+    r(5, 14, 1, 1, STRIPE); r(18, 15, 1, 1, STRIPE);
+    r(16, 12, 1, 10, 'rgba(0,0,0,.2)'); r(19, 13, 1, 4, 'rgba(0,0,0,.2)');   // 옷 명암
+    r(10, 12, 4, 1, '#e8502a'); r(14, 14, 1, 1, '#fff');                  // 주황 깃, 가슴 마크
+    r(4, 17, 3, 3, skin); r(17, 17, 3, 3, skin); r(19, 17, 1, 3, dark);   // 팔
+    r(7, 22, 10, 3, STRIPE); r(8, 22, 3, 1, '#3a3a42'); r(11, 24, 2, 1, ink);   // 검정 바지
     r(8, 25, 3, 1, skin); r(13, 25, 3, 1, skin);
     r(7, 26, 5, 4, ink); r(12, 26, 5, 4, ink);
-    r(8, 26, 3, 2, '#fff'); r(13, 26, 3, 2, '#fff');                      // 흰 양말
+    r(8, 26, 3, 2, '#fff'); r(13, 26, 3, 2, '#fff'); r(10, 26, 1, 2, '#cfd3da'); r(15, 26, 1, 2, '#cfd3da');   // 흰 양말
     r(8, 28, 3, 1, '#4aa8ff'); r(13, 28, 3, 1, '#4aa8ff');                // 축구화
   }
   // 마스코트 아기 호랑이 (16 x 14)
@@ -68,7 +72,7 @@ window.Pixel = (() => {
     cv.width = 16; cv.height = 14;
     const g = cv.getContext('2d');
     const r = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
-    const ink = '#12332c', fur = '#f7a01c';
+    const ink = '#1b1b1f', fur = '#f7a01c';
     r(1, 0, 5, 5, ink); r(10, 0, 5, 5, ink); r(2, 1, 3, 3, fur); r(11, 1, 3, 3, fur); r(3, 2, 1, 1, '#ff9d9d'); r(12, 2, 1, 1, '#ff9d9d');
     r(2, 2, 12, 12, ink); r(1, 4, 14, 8, ink);
     r(3, 3, 10, 10, fur); r(2, 5, 12, 6, fur);

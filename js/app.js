@@ -283,17 +283,17 @@
     g.strokeStyle = '#e8fff8'; g.lineWidth = 3;
     g.strokeRect(10, 50, 580, 740); g.beginPath(); g.moveTo(10, 420); g.lineTo(590, 420); g.stroke(); g.beginPath(); g.arc(300, 420, 70, 0, 7); g.stroke();
     g.strokeRect(150, 50, 300, 110); g.strokeRect(150, 680, 300, 110);
-    g.fillStyle = '#12332c'; g.fillRect(0, 0, 600, 40);
-    g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#5ff0cc'; g.font = 'bold 22px Galmuri11, sans-serif';
+    g.fillStyle = '#1b1b1f'; g.fillRect(0, 0, 600, 40);
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#f7b520'; g.font = 'bold 22px Galmuri11, sans-serif';
     g.fillText(`부팜 FC  ${no}쿼터  ·  ${a.form}  ·  ${a.weather || q.weather}`, 300, 21);
     for (const s of line) {
       const x = s.x * 6, y = 40 + s.y * 7.5;
       if (s.p) { const d = document.createElement('canvas'); Pixel.draw(d, charOf(s.p)); g.drawImage(d, x - 36, y - 64, 72, 90); }
-      g.fillStyle = '#12332c'; g.fillRect(x - 46, y + 26, 92, 24);
+      g.fillStyle = '#1b1b1f'; g.fillRect(x - 46, y + 26, 92, 24);
       g.fillStyle = '#fff'; g.font = '15px Galmuri11, sans-serif'; g.fillText(`${s.pos} ${s.p ? s.p.name : '빈자리'}${s.off ? '*' : ''}`, x, y + 39);
     }
     // 아래 칸: 쉬는 사람
-    g.fillStyle = '#12332c'; g.fillRect(0, 800, 600, 90);
+    g.fillStyle = '#1b1b1f'; g.fillRect(0, 800, 600, 90);
     g.fillStyle = '#fff'; g.font = '15px Galmuri11, sans-serif';
     const rows = ['']; (rest.length ? '쉼: ' + rest.map(p => p.name).join(', ') : '쉬는 사람 없음').split(' ').forEach(w => {
       const t = (rows[rows.length - 1] + ' ' + w).trim();
@@ -309,7 +309,7 @@
       <div class="chips">${Tactics.LIST.map(t => `<button class="chip" data-t="${t.id}">${t.title}</button>`).join('')}</div>
       <p class="muted" id="from"></p><div id="stage"></div>
       <button class="btn wide" id="gif">GIF로 만들어 카톡에 보내기</button>
-      <p class="muted">민트 = 우리, 빨강 = 상대. 휴대폰은 공유창에서 카카오톡을 고르고, PC는 파일이 내려받아져요.</p></section>`;
+      <p class="muted">노랑 = 우리, 빨강 = 상대. 휴대폰은 공유창에서 카카오톡을 고르고, PC는 파일이 내려받아져요.</p></section>`;
     const show = () => {
       $('#stage').innerHTML = '<canvas class="pitch"></canvas>';
       Tactics.play($('#stage canvas'), cur);
@@ -381,7 +381,7 @@
     const mk = p => { const d = document.createElement('canvas'); Pixel.draw(d, charOf(p)); return d; };
     const sprite = seat.map(mk), boss = staff.map(s => mk(s.p));
     const tig = document.createElement('canvas'); Pixel.tiger(tig);
-    const ink = '#12332c', YEL = '#f7b520', BLK = '#1b1b1f';
+    const ink = '#1b1b1f', YEL = '#f7b520', BLK = '#1b1b1f';
     const breath = (n, k, fast) => { const ph = Math.sin(2 * Math.PI * (((fast ? 2 : 1) * n + k * 5) % 12) / 12); return [ph > 0.4 ? -2 : ph > -0.4 ? -1 : 0, ph]; };
     const tiger = (g, x, y, w, h) => { g.fillStyle = YEL; g.fillRect(x, y, w, h); g.fillStyle = BLK; for (let i = -h; i < w; i += 12) { g.beginPath(); g.moveTo(x + Math.max(0, i), y + (i < 0 ? -i : 0)); g.lineTo(x + Math.min(w, i + h), y + Math.min(h, h - (i + h - Math.min(w, i + h)))); g.lineTo(x + Math.min(w, i + h + 5), y + Math.min(h, h - (i + h + 5 - Math.min(w, i + h + 5)))); g.lineTo(x + Math.max(0, i + 5), y + (i + 5 < 0 ? -i - 5 : 0)); g.fill(); } };
     function frame(g, n) {
@@ -521,9 +521,9 @@
       } else if (b.id === 'card') {
         const cv = document.createElement('canvas'); cv.width = 400; cv.height = 280;
         const g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
-        g.fillStyle = '#12332c'; g.fillRect(0, 0, 400, 280); g.fillStyle = '#d9f7ee'; g.fillRect(8, 8, 384, 264);
+        g.fillStyle = '#1b1b1f'; g.fillRect(0, 0, 400, 280); g.fillStyle = '#fff1c9'; g.fillRect(8, 8, 384, 264);
         g.drawImage($('#me'), 140, 65, 120, 150);
-        g.fillStyle = '#12332c'; g.textAlign = 'center'; g.font = 'bold 26px Galmuri11, sans-serif';
+        g.fillStyle = '#1b1b1f'; g.textAlign = 'center'; g.font = 'bold 26px Galmuri11, sans-serif';
         g.fillText(`${p.name}  No.${c.num}`, 200, 40); g.font = '16px Galmuri11, sans-serif';
         g.fillText(`부팜 FC · ${p.pos.join('·')}`, 200, 252);
         cv.toBlob(x => share(x, 'bupamfc_card.png', `부팜FC ${p.name}`));

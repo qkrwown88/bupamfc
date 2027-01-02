@@ -1,4 +1,4 @@
-// 전술 장면: 우리(민트) / 상대(빨강). 좌표는 0~100, y가 작을수록 상대 골.
+// 전술 장면: 우리(노랑) / 상대(빨강). 좌표는 0~100, y가 작을수록 상대 골.
 window.Tactics = (() => {
   // 장면 = {t:설명, m:{선수:[x,y]}, b:선수|[x,y]} : 앞 장면에서 바뀐 것만 적는다
   const LIST = [
@@ -34,7 +34,7 @@ window.Tactics = (() => {
     const X = x => 10 + x * 3.8, Y = y => 50 + y * 5;
     const mix = (a, b) => [a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e];
     const at = (s, ref) => Array.isArray(ref) ? ref : [s.pos[ref][0] + 3.5, s.pos[ref][1] + 1.5];
-    g.fillStyle = '#12332c'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#1b1b1f'; g.fillRect(0, 0, W, H);
     for (let i = 0; i < 10; i++) { g.fillStyle = i % 2 ? '#2f9e76' : '#2a916c'; g.fillRect(10, 50 + i * 50, 380, 50); }
     g.strokeStyle = '#e8fff8'; g.lineWidth = 2;
     g.strokeRect(11, 51, 378, 498); g.beginPath(); g.moveTo(10, 300); g.lineTo(390, 300); g.stroke();
@@ -48,17 +48,17 @@ window.Tactics = (() => {
         g.setLineDash([5, 4]); g.strokeStyle = '#ffcf4d'; g.beginPath(); g.moveTo(X(A.pos[key][0]), Y(A.pos[key][1])); g.lineTo(px, py); g.stroke(); g.setLineDash([]);
       }
       // 도트 선수
-      g.fillStyle = '#12332c'; g.fillRect(px - 10, py - 13, 20, 26); g.fillRect(px - 13, py - 3, 26, 10);
+      g.fillStyle = '#1b1b1f'; g.fillRect(px - 10, py - 13, 20, 26); g.fillRect(px - 13, py - 3, 26, 10);
       g.fillStyle = '#ffd9b8'; g.fillRect(px - 7, py - 11, 14, 10);
-      g.fillStyle = mine ? '#5ff0cc' : '#ff6f61'; g.fillRect(px - 11, py - 1, 22, 9); g.fillRect(px - 8, py - 1, 16, 12);
-      g.fillStyle = '#12332c'; g.fillRect(px - 4, py - 8, 2, 3); g.fillRect(px + 2, py - 8, 2, 3);
-      if (mine) { g.font = '12px Galmuri11, sans-serif'; g.fillStyle = '#12332c'; g.fillRect(px - 16, py + 13, 32, 14); g.fillStyle = '#fff'; g.fillText(key, px, py + 20); }
+      g.fillStyle = mine ? '#f7b520' : '#ff6f61'; g.fillRect(px - 11, py - 1, 22, 9); g.fillRect(px - 8, py - 1, 16, 12);
+      g.fillStyle = '#1b1b1f'; g.fillRect(px - 4, py - 8, 2, 3); g.fillRect(px + 2, py - 8, 2, 3);
+      if (mine) { g.font = '12px Galmuri11, sans-serif'; g.fillStyle = '#1b1b1f'; g.fillRect(px - 16, py + 13, 32, 14); g.fillStyle = '#fff'; g.fillText(key, px, py + 20); }
     }
     const [bx, by] = mix(at(A, A.ball), at(B, B.ball)), qx = Math.round(X(bx)), qy = Math.round(Y(by));
-    g.fillStyle = '#12332c'; g.fillRect(qx - 6, qy - 6, 12, 12); g.fillStyle = '#fff'; g.fillRect(qx - 4, qy - 4, 8, 8); g.fillStyle = '#12332c'; g.fillRect(qx - 1, qy - 1, 3, 3);
-    g.fillStyle = '#5ff0cc'; g.font = 'bold 18px Galmuri11, sans-serif'; g.fillText(t.title, 200, 22);
+    g.fillStyle = '#1b1b1f'; g.fillRect(qx - 6, qy - 6, 12, 12); g.fillStyle = '#fff'; g.fillRect(qx - 4, qy - 4, 8, 8); g.fillStyle = '#1b1b1f'; g.fillRect(qx - 1, qy - 1, 3, 3);
+    g.fillStyle = '#f7b520'; g.font = 'bold 18px Galmuri11, sans-serif'; g.fillText(t.title, 200, 22);
     g.fillStyle = '#fff'; g.font = '15px Galmuri11, sans-serif'; g.fillText(B.text, 200, 572);
-    g.fillStyle = '#8fd8c5'; g.font = '11px Galmuri11, sans-serif'; g.fillText('부팜 FC', 200, 591);
+    g.fillStyle = '#ffe08a'; g.font = '11px Galmuri11, sans-serif'; g.fillText('부팜 FC', 200, 591);
   }
   // [장면A, 장면B, 진행률, 머무는 시간(1/100초)]
   function timeline(t) {
