@@ -373,46 +373,73 @@
   const weekOf = () => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d.toLocaleDateString('sv'); };
   function locker(list) {
     const w = weekOf(), luck = p => [...w + p.id].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
-    const seat = [...list].sort((x, y) => luck(x) - luck(y)), per = 8, rows = [];
+    // 운영진 넷은 전술판 앞에 서 있고, 나머지는 벤치에 앉는다
+    const staff = ORG[Math.max(...Object.keys(ORG))].map(([role, name]) => ({ role, p: list.find(x => x.name === name) })).filter(s => s.p);
+    const seat = list.filter(p => !staff.some(s => s.p === p)).sort((x, y) => luck(x) - luck(y)), per = 9, rows = [];
     for (let i = 0; i < seat.length; i += per) rows.push(seat.slice(i, i + per));
-    const W = 600, TOP = 150, RH = 96, H = TOP + rows.length * RH + 40;
-    const sprite = seat.map(p => { const d = document.createElement('canvas'); Pixel.draw(d, charOf(p)); return d; });
+    const W = 600, FLOOR = 150, TOP = 392, RH = 92, H = TOP + rows.length * RH + 30;
+    const mk = p => { const d = document.createElement('canvas'); Pixel.draw(d, charOf(p)); return d; };
+    const sprite = seat.map(mk), boss = staff.map(s => mk(s.p));
     const tig = document.createElement('canvas'); Pixel.tiger(tig);
-    const ink = '#12332c';
-    // n: 0~11 (12장이 한 바퀴)
+    const ink = '#12332c', YEL = '#f7b520', BLK = '#1b1b1f';
+    const breath = (n, k, fast) => { const ph = Math.sin(2 * Math.PI * (((fast ? 2 : 1) * n + k * 5) % 12) / 12); return [ph > 0.4 ? -2 : ph > -0.4 ? -1 : 0, ph]; };
+    const tiger = (g, x, y, w, h) => { g.fillStyle = YEL; g.fillRect(x, y, w, h); g.fillStyle = BLK; for (let i = -h; i < w; i += 12) { g.beginPath(); g.moveTo(x + Math.max(0, i), y + (i < 0 ? -i : 0)); g.lineTo(x + Math.min(w, i + h), y + Math.min(h, h - (i + h - Math.min(w, i + h)))); g.lineTo(x + Math.min(w, i + h + 5), y + Math.min(h, h - (i + h + 5 - Math.min(w, i + h + 5)))); g.lineTo(x + Math.max(0, i + 5), y + (i + 5 < 0 ? -i - 5 : 0)); g.fill(); } };
     function frame(g, n) {
-      g.imageSmoothingEnabled = false;
-      g.fillStyle = '#cdeee4'; g.fillRect(0, 0, W, TOP); g.fillStyle = '#b6e3d6'; g.fillRect(0, 0, W, 8);
-      for (let i = 0; i < 10; i++) {                                    // 사물함
-        const x = 10 + i * 58;
-        g.fillStyle = ink; g.fillRect(x, 50, 54, 96); g.fillStyle = i % 2 ? '#ffd25e' : '#f7b520'; g.fillRect(x + 3, 53, 48, 90);
-        g.fillStyle = ink; [60, 66, 72].forEach(y => g.fillRect(x + 12, y, 30, 2)); g.fillRect(x + 42, 96, 4, 10);
-        g.fillStyle = '#fff'; g.fillRect(x + 18, 82, 18, 10); g.fillStyle = ink; g.font = '9px Galmuri11, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(i + 1, x + 27, 88);
+      g.imageSmoothingEnabled = false; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = '#f4f1ea'; g.fillRect(0, 0, W, FLOOR);                 // 흰 벽
+      tiger(g, 0, 0, W, 40); g.fillStyle = BLK; g.fillRect(0, 40, W, 4);    // 호랑이 무늬 띠
+      g.font = 'italic bold 22px Galmuri11, sans-serif'; g.fillStyle = BLK; g.fillText('WE ARE BUPAM FC!', W / 2 + 2, 22); g.fillStyle = '#fff'; g.fillText('WE ARE BUPAM FC!', W / 2, 20);
+      for (let i = 0; i < 10; i++) {                                        // 열린 옷장 + 걸린 유니폼
+        const x = 6 + i * 59;
+        g.fillStyle = '#d8d3c8'; g.fillRect(x, 48, 56, 84); g.fillStyle = '#fff'; g.fillRect(x + 3, 51, 50, 78);
+        g.fillStyle = '#d8d3c8'; g.fillRect(x + 3, 58, 50, 2);              // 봉
+        const kx = x + 12, ky = 62, gk = i === 4;
+        g.fillStyle = gk ? '#7ad0ff' : YEL; g.fillRect(kx, ky, 32, 40); g.fillRect(kx - 6, ky + 2, 6, 14); g.fillRect(kx + 32, ky + 2, 6, 14);
+        g.fillStyle = BLK; for (let s = 0; s < 5; s++) { g.fillRect(kx + 2 + s * 6, ky + 30 - s * 6, 8, 3); g.fillRect(kx + 14 + s * 4, ky + 36 - s * 7, 7, 3); }
+        g.fillStyle = '#e8502a'; g.fillRect(kx + 11, ky, 10, 3);
+        g.fillStyle = '#fff'; g.font = 'bold 13px Galmuri11, sans-serif'; g.fillText([1, 7, 9, 10, 21, 40, 17, 8, 11, 5][i], kx + 16, ky + 16);
+        g.fillStyle = i % 2 ? BLK : YEL; g.fillRect(x, 132, 56, 12);        // 앉는 쿠션
+        g.fillStyle = '#d8d3c8'; g.fillRect(x, 144, 56, 6);
       }
-      g.fillStyle = ink; g.fillRect(150, 6, 300, 38); g.fillStyle = '#f7b520'; g.fillRect(154, 10, 292, 30);
-      g.fillStyle = ink; g.font = 'bold 20px Galmuri11, sans-serif'; g.fillText('🐯 부팜 FC 라커룸', W / 2, 26);
-      g.fillStyle = ink; g.fillRect(0, TOP - 4, W, 4);
-      for (let y = TOP; y < H; y += 24) { g.fillStyle = (y / 24 | 0) % 2 ? '#e7cfa6' : '#dcc196'; g.fillRect(0, y, W, 24); }   // 나무 바닥
+      g.fillStyle = '#e9e2d0'; g.fillRect(0, FLOOR, W, H - FLOOR);          // 반들반들한 바닥
+      g.fillStyle = 'rgba(255,255,255,.55)'; [[80, 210], [300, 330], [520, 230], [140, 560], [460, 600]].forEach(([x, y]) => { if (y < H) g.fillRect(x, y, 26, 6); });
+      for (let y = FLOOR, i = 0; y < H; y += 26, i++) { g.fillStyle = i % 2 ? BLK : YEL; g.fillRect(0, y + 2, 12, 22); g.fillRect(W - 12, y + 2, 12, 22); }   // 양옆 벤치
+      // 바닥 한가운데 팀 마크
+      const cx = W / 2, cy = 320, R = 58;
+      g.save(); g.beginPath(); g.ellipse(cx, cy, R * 1.5, R * 0.8, 0, 0, 7); g.clip(); tiger(g, cx - R * 1.5, cy - R, R * 3, R * 2); g.restore();
+      g.strokeStyle = BLK; g.lineWidth = 4; g.beginPath(); g.ellipse(cx, cy, R * 1.5, R * 0.8, 0, 0, 7); g.stroke();
+      g.fillStyle = BLK; g.fillRect(cx - 62, cy - 15, 124, 30); g.fillStyle = '#fff'; g.font = 'bold 20px Galmuri11, sans-serif'; g.fillText('부팜 FC', cx, cy + 1);
+      // 전술판과 운영진
+      g.fillStyle = ink; g.fillRect(cx - 52, 156, 104, 70); g.fillStyle = '#2f9e76'; g.fillRect(cx - 48, 160, 96, 62);
+      g.strokeStyle = '#e8fff8'; g.lineWidth = 2; g.strokeRect(cx - 44, 164, 88, 54); g.beginPath(); g.moveTo(cx, 164); g.lineTo(cx, 218); g.stroke(); g.beginPath(); g.arc(cx, 191, 9, 0, 7); g.stroke();
+      [[-30, 178], [-30, 204], [-14, 191], [12, 176], [12, 206], [30, 191]].forEach(([dx, dy], i) => { g.fillStyle = i < 3 ? YEL : '#ff6b6b'; g.fillRect(cx + dx - 3, dy - 3, 6, 6); });
+      g.strokeStyle = '#fff'; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(cx - 14, 191); g.lineTo(cx + 8 + (n % 6), 180); g.stroke(); g.setLineDash([]);
+      g.fillStyle = ink; g.fillRect(cx - 40, 226, 4, 26); g.fillRect(cx + 36, 226, 4, 26);
+      staff.forEach((s, i) => {
+        const x = [cx - 176, cx - 116, cx + 68, cx + 128][i], y = 182, [up] = breath(n, i + 40);
+        g.fillStyle = 'rgba(18,51,44,.2)'; g.fillRect(x + 8, y + 58, 32, 5);
+        g.drawImage(boss[i], 0, 22, 24, 8, x, y + 44, 48, 16); g.drawImage(boss[i], 0, 0, 24, 23, x, y + up, 48, 46);
+        g.fillStyle = BLK; g.fillRect(x - 4, y + 64, 56, 28); g.fillStyle = YEL; g.font = 'bold 11px Galmuri11, sans-serif'; g.fillText(s.role, x + 24, y + 71);
+        g.fillStyle = '#fff'; g.font = '12px Galmuri11, sans-serif'; g.fillText(s.p.name, x + 24, y + 84);
+      });
       rows.forEach((row, r) => {
-        const y = TOP + 8 + r * RH, gap = 70, x0 = (W - gap * row.length) / 2;
-        g.fillStyle = ink; g.fillRect(x0 - 6, y + 46, gap * row.length + 12, 14); g.fillStyle = '#a8743f'; g.fillRect(x0 - 3, y + 49, gap * row.length + 6, 8);   // 벤치
-        g.fillStyle = ink; g.fillRect(x0 + 4, y + 60, 6, 14); g.fillRect(x0 + gap * row.length - 10, y + 60, 6, 14);
+        const y = TOP + r * RH, gap = 62, x0 = (W - gap * row.length) / 2;
+        g.fillStyle = '#b9b2a2'; g.fillRect(x0 - 2, y + 46, gap * row.length + 4, 14);
+        row.forEach((p, i) => { g.fillStyle = (i + r) % 2 ? BLK : YEL; g.fillRect(x0 + i * gap + 1, y + 47, gap - 2, 9); });   // 노랑·검정 쿠션 벤치
+        g.fillStyle = '#8d8779'; g.fillRect(x0 + 4, y + 60, 6, 12); g.fillRect(x0 + gap * row.length - 10, y + 60, 6, 12);
         row.forEach((p, i) => {
-          const k = r * per + i, x = x0 + i * gap + 11, pant = k % 3 === 0;
-          const ph = Math.sin(2 * Math.PI * (((pant ? 2 : 1) * n + k * 5) % 12) / 12);
-          const up = ph > 0.4 ? -2 : ph > -0.4 ? -1 : 0;                 // 들숨에 어깨가 올라간다
+          const k = r * per + i, x = x0 + i * gap + 7, pant = k % 3 === 0, [up, ph] = breath(n, k, pant);
           g.drawImage(sprite[k], 0, 22, 24, 8, x, y + 44, 48, 16);        // 다리는 그대로
           g.drawImage(sprite[k], 0, 0, 24, 23, x, y + up, 48, 46);        // 머리·몸이 오르내린다
           if (pant) {
             if (ph < -0.4) { g.fillStyle = '#fff'; g.fillRect(x + 32, y + 26, 4, 2); g.fillRect(x + 38, y + 24, 3, 3); }   // 헉헉 입김
-            g.fillStyle = '#6ec6ff'; g.fillRect(x + 42, y + 8 + ((n + k) % 6) * 2, 2, 3);                                   // 땀방울
+            g.fillStyle = '#4aa8ff'; g.fillRect(x + 42, y + 8 + ((n + k) % 6) * 2, 2, 3);                                   // 땀방울
           }
           g.fillStyle = ink; g.font = '12px Galmuri11, sans-serif'; g.fillText(p.name, x + 24, y + 70);
         });
       });
-      const hop = n % 6 < 3 ? 0 : -3;
-      g.drawImage(tig, W - 70, H - 52 + hop, 48, 42);
-      g.fillStyle = '#fff'; g.fillRect(20, H - 26, 16, 16); g.fillStyle = ink; g.fillRect(24, H - 22, 4, 4); g.fillRect(30, H - 16, 4, 4);   // 공
+      g.drawImage(tig, W - 74, 262 + (n % 6 < 3 ? 0 : -3), 48, 42);
+      g.fillStyle = '#fff'; g.fillRect(34, 286, 16, 16); g.fillStyle = ink; g.fillRect(38, 290, 4, 4); g.fillRect(44, 296, 4, 4);   // 공
     }
     return { W, H, frame };
   }
@@ -443,7 +470,7 @@
       : `<label>${esc(p.name)} 본인이면 로그인 번호 10자리<input id="mynum" inputmode="numeric" autocomplete="off" maxlength="14"></label><button class="btn wide" id="login">로그인</button>`;
     view.innerHTML = `
     <section class="card"><h2>🚪 라커룸 <span class="tag">${weekOf()} 업데이트</span></h2><canvas class="pitch" id="team"></canvas>
-      <p class="muted">경기 끝나고 숨 고르는 중이에요. 자리는 매주 월요일에 새로 바뀌어요.</p>
+      <p class="muted">전술판 앞에서 작전 회의 중이에요. 자리는 매주 월요일에 새로 바뀌어요.</p>
       <button class="btn" id="teamGif">움직이는 그림(GIF) 보내기</button><button class="btn alt" id="teamPic">그림 한 장 보내기</button></section>
     <section class="card"><h2>팀구성 ${all.length}명</h2>
       <p class="muted">${meP ? `<b>${esc(meP.name)}</b> 님으로 로그인했어요. 내 카드를 누르면 포지션을 고르고, 아래에서 프로필을 바꿔요. <button class="chip" id="logout">로그아웃</button>` : '내 카드를 누르고 로그인 번호 10자리를 넣으면, 내 포지션과 프로필을 직접 바꿀 수 있어요. 번호는 총무에게 받으세요.'}</p>
