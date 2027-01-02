@@ -9,6 +9,9 @@ window.BUPAM={
    "pos": [
     "DM",
     "CM"
+   ],
+   "like": [
+    "AM"
    ]
   },
   {
@@ -20,6 +23,9 @@ window.BUPAM={
     "ST",
     "LW",
     "LB"
+   ],
+   "like": [
+    "RB"
    ]
   },
   {
@@ -29,6 +35,9 @@ window.BUPAM={
    "foot": "왼발",
    "pos": [
     "CM",
+    "DM"
+   ],
+   "like": [
     "DM"
    ]
   },
@@ -40,6 +49,10 @@ window.BUPAM={
    "pos": [
     "RW",
     "RB"
+   ],
+   "like": [
+    "DM",
+    "LB"
    ]
   },
   {
@@ -52,6 +65,9 @@ window.BUPAM={
     "CM",
     "LB",
     "CB"
+   ],
+   "like": [
+    "DM"
    ]
   },
   {
@@ -60,6 +76,9 @@ window.BUPAM={
    "role": "",
    "foot": "",
    "pos": [
+    "GK"
+   ],
+   "like": [
     "GK"
    ]
   },
@@ -72,6 +91,9 @@ window.BUPAM={
     "CM",
     "DM",
     "AM"
+   ],
+   "like": [
+    "CM"
    ]
   },
   {
@@ -82,7 +104,8 @@ window.BUPAM={
    "pos": [
     "ST",
     "AM"
-   ]
+   ],
+   "like": []
   },
   {
    "name": "김휘균",
@@ -92,6 +115,9 @@ window.BUPAM={
    "pos": [
     "DM",
     "LW"
+   ],
+   "like": [
+    "CM"
    ]
   },
   {
@@ -103,7 +129,8 @@ window.BUPAM={
     "ST",
     "LW",
     "RW"
-   ]
+   ],
+   "like": []
   },
   {
    "name": "노유섭",
@@ -113,6 +140,10 @@ window.BUPAM={
    "pos": [
     "DM",
     "CM"
+   ],
+   "like": [
+    "LW",
+    "AM"
    ]
   },
   {
@@ -123,7 +154,8 @@ window.BUPAM={
    "pos": [
     "AM",
     "CM"
-   ]
+   ],
+   "like": []
   },
   {
    "name": "류도현",
@@ -135,7 +167,8 @@ window.BUPAM={
     "DM",
     "CB",
     "RB"
-   ]
+   ],
+   "like": []
   },
   {
    "name": "박재주",
@@ -146,6 +179,9 @@ window.BUPAM={
     "CB",
     "LB",
     "AM"
+   ],
+   "like": [
+    "LW"
    ]
   },
   {
@@ -156,6 +192,9 @@ window.BUPAM={
    "pos": [
     "RW",
     "LW"
+   ],
+   "like": [
+    "RW"
    ]
   },
   {
@@ -165,7 +204,8 @@ window.BUPAM={
    "foot": "",
    "pos": [
     "GK"
-   ]
+   ],
+   "like": []
   },
   {
    "name": "유재연",
@@ -177,7 +217,8 @@ window.BUPAM={
     "RB",
     "LW",
     "RW"
-   ]
+   ],
+   "like": []
   },
   {
    "name": "윤문형",
@@ -188,6 +229,9 @@ window.BUPAM={
     "LW",
     "RW",
     "RB"
+   ],
+   "like": [
+    "LW"
    ]
   },
   {
@@ -199,6 +243,9 @@ window.BUPAM={
     "LB",
     "CB",
     "CM"
+   ],
+   "like": [
+    "RW"
    ]
   },
   {
@@ -207,6 +254,9 @@ window.BUPAM={
    "role": "",
    "foot": "",
    "pos": [
+    "CB"
+   ],
+   "like": [
     "CB"
    ]
   },
@@ -220,6 +270,9 @@ window.BUPAM={
     "ST",
     "DM",
     "AM"
+   ],
+   "like": [
+    "CB"
    ]
   },
   {
@@ -230,6 +283,9 @@ window.BUPAM={
    "pos": [
     "RB",
     "LB"
+   ],
+   "like": [
+    "LW"
    ]
   },
   {
@@ -241,7 +297,8 @@ window.BUPAM={
     "LW",
     "RW",
     "ST"
-   ]
+   ],
+   "like": []
   },
   {
    "name": "장진권",
@@ -251,6 +308,9 @@ window.BUPAM={
    "pos": [
     "RW",
     "ST"
+   ],
+   "like": [
+    "RW"
    ]
   },
   {
@@ -262,7 +322,8 @@ window.BUPAM={
     "ST",
     "LB",
     "RB"
-   ]
+   ],
+   "like": []
   },
   {
    "name": "전광준",
@@ -272,6 +333,9 @@ window.BUPAM={
    "pos": [
     "CB",
     "RB"
+   ],
+   "like": [
+    "RW"
    ]
   },
   {
@@ -280,6 +344,9 @@ window.BUPAM={
    "role": "",
    "foot": "",
    "pos": [
+    "RB"
+   ],
+   "like": [
     "RB"
    ]
   },
@@ -290,7 +357,8 @@ window.BUPAM={
    "foot": "",
    "pos": [
     "CM"
-   ]
+   ],
+   "like": []
   },
   {
    "name": "함서욱",
@@ -298,6 +366,9 @@ window.BUPAM={
    "role": "",
    "foot": "",
    "pos": [
+    "ST"
+   ],
+   "like": [
     "ST"
    ]
   }

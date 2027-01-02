@@ -57,12 +57,26 @@ window.Prof = (() => {
     if (r === 'ok') { write(ME, { id: pid, k }); P[pid] = clean(d); write(CACHE, P); }
     return r;
   }
-  const logout = () => localStorage.removeItem(ME);
+  const logout = () => { localStorage.removeItem(ME); T = null; };
+  // 비상연락망: 로그인한 사람만 받아 온다 (내 번호 이름의 칸에만 들어 있음). 기기에 저장하지 않는다
+  let T = null;
+  async function tel() {
+    const k = (me() || {}).k || (window.Admin && Admin.key());
+    if (!on() || !k) return null;
+    if (T) return T;
+    try {
+      const r = await fetch(`${window.BUPAM_DB}/tel/${encodeURIComponent(k)}/d.json`, { cache: 'no-store' });
+      if (!r.ok) return null;
+      const v = JSON.parse(await r.json()), out = {};
+      for (const [id, n] of Object.entries(v || {})) if (/^[0-9-]{9,13}$/.test(n)) out[id] = n;
+      return T = out;
+    } catch (e) { return null; }
+  }
   // 화면에는 바로 반영하고, 저장소에는 순서대로 올린다
   function save(d) {
     const m = me(); if (!m) return Promise.resolve('denied');
     P[m.id] = clean(d); write(CACHE, P); last = Date.now();
     return line = line.then(() => send(m.id, m.k, P[m.id]));
   }
-  return { on, me, get, pull, login, logout, save };
+  return { on, me, get, pull, login, logout, save, tel };
 })();

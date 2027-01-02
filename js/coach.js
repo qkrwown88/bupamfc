@@ -77,10 +77,10 @@ window.Coach = (() => {
     return slots.map((s, i) => ({ pos: s[0], x: s[1], y: s[2], p: out[i], off: out[i] ? cost(out[i], s[0]) >= 6 : false }));
   }
   // 1~4쿼터: 적게 뛴 사람 먼저, 같으면 날마다 바뀌는 순서. 키퍼는 온 키퍼끼리 번갈아
-  function quarters(form, players) {
+  function quarters(form, players, seed) {
     // 늘 가나다 앞사람이 더 뛰지 않게, 날짜로 순서를 섞는다 (같은 날에는 누가 봐도 같은 순서)
     const day = new Date().toLocaleDateString('sv');
-    const luck = p => [...day + p.id].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
+    const luck = p => [...day + (seed || '') + p.id].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
     players = [...players].sort((a, b) => luck(a) - luck(b));
     const played = {}, keepers = players.filter(p => p.pos[0] === 'GK');
     const fair = (a, b) => (played[a.id] || 0) - (played[b.id] || 0);

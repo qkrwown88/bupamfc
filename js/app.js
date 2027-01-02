@@ -34,7 +34,8 @@
     // 본인이 고친 프로필(Prof)이 먼저, 없으면 예전에 팀이 고친 값, 그것도 없으면 처음 명단
     return [...BUPAM.players, ...S.extra].map((p, i) => {
       const d = Prof.get(p.id) || {}, own = d.pos ?? (S.pos[p.id] ? S.pos[p.id].p : null);
-      return { ...p, pos: own != null ? own.split(',').filter(x => POSNAME[x]) : p.pos, foot: d.foot ?? p.foot, say: d.say || '', rest: !!d.rest, i };
+      const base = own != null ? own.split(',').filter(x => POSNAME[x]) : p.pos, like = p.like || [];
+      return { ...p, like, pos: [...base, ...like.filter(k => !base.includes(k))], foot: d.foot ?? p.foot, say: d.say || '', rest: !!d.rest, i };
     });
   }
   const LOOK = ['style', 'hair', 'skin', 'face', 'kit', 'num'];
@@ -206,7 +207,7 @@
       <button class="btn" data-adm="hold">🔒 홀드</button><button class="btn" data-adm="open">📢 라인업 발표</button><button class="btn alt" data-adm="clear">내리기</button></section>
     <div class="lineup">
       <section class="card" data-drop="out"><h2>선발 라인업</h2>
-        <p class="muted">오늘 온 사람을 누르거나 '오늘 온 사람' 칸·운동장으로 끌어다 놓으세요 (휴대폰은 꾹 눌렀다 끌기). 다시 누르면 빠져요.</p>
+        <p class="muted">참여 선수를 누르면 1~4쿼터에 자동으로 배정돼요. '오늘 온 사람' 칸·운동장으로 끌어다 놓으세요 (휴대폰은 꾹 눌렀다 끌기). 다시 누르면 빠져요.</p>
         ${byPos.map(([g, list]) => `<h4>${g}</h4><div class="pool">${list.map(p => `<button class="chip" data-who="${p.id}">${esc(p.name)}</button>`).join('')}</div>`).join('')}
         <button class="btn alt" id="all">전부 왔어요</button><button class="btn alt" id="none">다 비우기</button></section>
       <div>
@@ -215,14 +216,15 @@
           <label>포메이션<select id="form"></select></label>
           <div class="qtabs">${[0, 1, 2, 3].map(n => `<button class="chip" data-q4="${n}">${n + 1}쿼터</button>`).join('')}</div>
           <canvas class="pitch" id="board"></canvas>
-          <p class="muted">덜 뛴 사람 먼저, 같으면 그날 뽑은 순서. 이름 옆 숫자는 뛰는 쿼터 수, * 는 원래 자리가 아닌 선수.</p>
+          <p class="muted">온 사람을 누르면 1~4쿼터가 바로 자동 배정돼요. 덜 뛴 사람 먼저, 순서는 랜덤. 이름 옆 숫자는 뛰는 쿼터 수, * 는 원래 자리가 아닌 선수.</p>
+          <button class="btn wide" id="dice">🎲 랜덤으로 다시 배정</button>
           <button class="btn" id="sendImg">선발 그림 4장 보내기</button><button class="btn alt" id="copyTxt">글로 복사</button></section>
       </div>
     </div>
     <section class="card" id="cal"></section>`;
     const formName = () => Coach.FORMS[S.form] ? S.form : Coach.advise(q).form;
     const draw = () => {
-      a = { form: formName() }; qs = Coach.quarters(a.form, all.filter(p => present.has(p.id)));
+      a = { form: formName() }; qs = Coach.quarters(a.form, all.filter(p => present.has(p.id)), S.seed);
       const times = {}; qs.forEach(x => x.line.forEach(s => s.p && (times[s.p.id] = (times[s.p.id] || 0) + 1)));
       $('#cnt').textContent = present.size + '명';
       $('#here').innerHTML = all.filter(p => present.has(p.id)).map(p => `<button class="chip" data-who="${p.id}" aria-pressed="true">${esc(p.name)} <b>${times[p.id] || 0}</b></button>`).join('') || '<span class="muted">아직 없어요. 이름을 골라 주세요.</span>';
@@ -238,6 +240,7 @@
       if (b.dataset.adm) adminAct(b.dataset.adm, a, qs, present);
       else if (b.dataset.who) { if (b.dataset.who !== draggedId || Date.now() - draggedAt > 400) set(b.dataset.who, !present.has(b.dataset.who)); }
       else if (b.dataset.q4) { quarter = +b.dataset.q4; draw(); }
+      else if (b.id === 'dice') { S.seed = String(Math.random()).slice(2, 10); keep(); draw(); toast('1~4쿼터를 다시 섞었어요'); }
       else if (b.id === 'all' || b.id === 'none') { present.clear(); if (b.id === 'all') all.forEach(p => present.add(p.id)); S.present = [...present]; keep(); draw(); }
       else if (b.id === 'copyTxt') copy([`[부팜FC 선발] ${a.form}`, ...qs.map((x, n) => `${n + 1}쿼터: ` + x.line.map(s => `${s.pos} ${s.p ? s.p.name : '-'}${s.off ? '*' : ''}`).join(' / ') + (x.rest.length ? `\n  쉼: ${x.rest.map(p => p.name).join(', ')}` : ''))].join('\n'));
       else if (b.id === 'sendImg') {
@@ -332,7 +335,8 @@
   }
 
   // ---------- 선수 ----------
-  let sel = null;
+  let sel = null, TEL = null;
+  const telLine = id => TEL && TEL[id] ? `<a href="tel:${TEL[id]}">${TEL[id]}</a>` : '';
   // 주 자리(pos 첫 번째)로 묶는다
   const GROUPS = [['골키퍼', ['GK']], ['수비', ['CB', 'LB', 'RB']], ['미드필더', ['DM', 'CM', 'AM']], ['공격', ['LW', 'ST', 'RW']]];
   const POSNAME = { GK: '골키퍼', CB: '센터백', LB: '왼쪽 풀백', RB: '오른쪽 풀백', DM: '수비형 미드', CM: '중앙 미드', AM: '공격형 미드', LW: '왼쪽 윙', ST: '스트라이커', RW: '오른쪽 윙' };
@@ -350,9 +354,9 @@
   dlg.id = 'posbox';
   function posBox(id) {
     const p = players().find(x => x.id === id);
-    const btn = k => k ? `<button class="chip" data-pos="${k}" aria-pressed="${p.pos.includes(k)}">${p.pos[0] === k ? '★ ' : ''}${POSNAME[k]}</button>` : '<span></span>';
+    const btn = k => k ? `<button class="chip" data-pos="${k}" aria-pressed="${p.pos.includes(k)}">${p.pos[0] === k ? '★ ' : ''}${p.like.includes(k) ? '♥ ' : ''}${POSNAME[k]}</button>` : '<span></span>';
     dlg.innerHTML = `<h2>${esc(p.name)} 가능 포지션</h2>
-      <p class="muted">할 수 있는 자리를 모두 누르세요. 다시 누르면 빠져요. ★ 이 주 자리예요.</p>
+      <p class="muted">할 수 있는 자리를 모두 누르세요. 다시 누르면 빠져요. ★ 이 주 자리예요.${p.like.length ? ' ♥ 는 명단에 적어 낸 선호 포지션이라 늘 들어 있어요.' : ''}</p>
       <div class="posgrid">${PITCHPOS.flat().map(btn).join('')}</div>
       ${p.pos.length > 1 ? `<label>주 자리<select id="mainpos">${p.pos.map(k => `<option value="${k}">${POSNAME[k]}</option>`).join('')}</select></label>` : ''}
       <button class="btn wide" data-close>다 골랐어요</button><button class="btn alt wide" data-card>선수 카드 보기</button>`;
@@ -365,24 +369,62 @@
     };
     if (!dlg.open) dlg.showModal();
   }
-  // 단체 사진: 뒷줄부터 그려서 앞줄이 살짝 겹치게, 맨 앞 가운데에 마스코트
-  function teamPhoto(cv, list) {
-    const per = 10, rows = []; for (let i = 0; i < list.length; i += per) rows.push(list.slice(i, i + per));
-    const W = 600, H = 96 + rows.length * 58 + 40;
-    cv.width = W; cv.height = H;
-    const g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
-    g.fillStyle = '#bfe9ff'; g.fillRect(0, 0, W, H);
-    g.fillStyle = '#fff'; [[60, 26, 70], [330, 18, 90], [500, 34, 60]].forEach(([x, y, w]) => { g.fillRect(x, y, w, 10); g.fillRect(x + 12, y - 8, w - 28, 8); });
-    for (let i = 0; i < 12; i++) { g.fillStyle = i % 2 ? '#2f9e76' : '#2a916c'; g.fillRect(i * 50, 70, 50, H - 70); }
-    g.fillStyle = '#12332c'; g.fillRect(0, 66, W, 4);
-    g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 26px Galmuri11, sans-serif';
-    g.fillStyle = '#12332c'; g.fillText('부팜 FC', W / 2 + 2, 42); g.fillStyle = '#f7b520'; g.fillText('부팜 FC', W / 2, 40);
-    const d = document.createElement('canvas');
-    rows.forEach((row, n) => {
-      const gap = Math.min(56, (W - 40) / row.length), x0 = (W - gap * row.length) / 2 + (gap - 48) / 2, y = 62 + n * 58;
-      row.forEach((p, i) => { Pixel.draw(d, charOf(p)); g.fillStyle = 'rgba(18,51,44,.25)'; g.fillRect(x0 + i * gap + 8, y + 57, 32, 5); g.drawImage(d, x0 + i * gap, y + (i % 2) * 4, 48, 60); });
-    });
-    Pixel.tiger(d); g.drawImage(d, W / 2 - 32, H - 62, 64, 56);
+  // 라커룸: 선수들이 벤치에 앉아 숨을 쉰다. 자리는 매주 월요일에 바뀐다
+  const weekOf = () => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d.toLocaleDateString('sv'); };
+  function locker(list) {
+    const w = weekOf(), luck = p => [...w + p.id].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
+    const seat = [...list].sort((x, y) => luck(x) - luck(y)), per = 8, rows = [];
+    for (let i = 0; i < seat.length; i += per) rows.push(seat.slice(i, i + per));
+    const W = 600, TOP = 150, RH = 96, H = TOP + rows.length * RH + 40;
+    const sprite = seat.map(p => { const d = document.createElement('canvas'); Pixel.draw(d, charOf(p)); return d; });
+    const tig = document.createElement('canvas'); Pixel.tiger(tig);
+    const ink = '#12332c';
+    // n: 0~11 (12장이 한 바퀴)
+    function frame(g, n) {
+      g.imageSmoothingEnabled = false;
+      g.fillStyle = '#cdeee4'; g.fillRect(0, 0, W, TOP); g.fillStyle = '#b6e3d6'; g.fillRect(0, 0, W, 8);
+      for (let i = 0; i < 10; i++) {                                    // 사물함
+        const x = 10 + i * 58;
+        g.fillStyle = ink; g.fillRect(x, 50, 54, 96); g.fillStyle = i % 2 ? '#ffd25e' : '#f7b520'; g.fillRect(x + 3, 53, 48, 90);
+        g.fillStyle = ink; [60, 66, 72].forEach(y => g.fillRect(x + 12, y, 30, 2)); g.fillRect(x + 42, 96, 4, 10);
+        g.fillStyle = '#fff'; g.fillRect(x + 18, 82, 18, 10); g.fillStyle = ink; g.font = '9px Galmuri11, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(i + 1, x + 27, 88);
+      }
+      g.fillStyle = ink; g.fillRect(150, 6, 300, 38); g.fillStyle = '#f7b520'; g.fillRect(154, 10, 292, 30);
+      g.fillStyle = ink; g.font = 'bold 20px Galmuri11, sans-serif'; g.fillText('🐯 부팜 FC 라커룸', W / 2, 26);
+      g.fillStyle = ink; g.fillRect(0, TOP - 4, W, 4);
+      for (let y = TOP; y < H; y += 24) { g.fillStyle = (y / 24 | 0) % 2 ? '#e7cfa6' : '#dcc196'; g.fillRect(0, y, W, 24); }   // 나무 바닥
+      rows.forEach((row, r) => {
+        const y = TOP + 8 + r * RH, gap = 70, x0 = (W - gap * row.length) / 2;
+        g.fillStyle = ink; g.fillRect(x0 - 6, y + 46, gap * row.length + 12, 14); g.fillStyle = '#a8743f'; g.fillRect(x0 - 3, y + 49, gap * row.length + 6, 8);   // 벤치
+        g.fillStyle = ink; g.fillRect(x0 + 4, y + 60, 6, 14); g.fillRect(x0 + gap * row.length - 10, y + 60, 6, 14);
+        row.forEach((p, i) => {
+          const k = r * per + i, x = x0 + i * gap + 11, pant = k % 3 === 0;
+          const ph = Math.sin(2 * Math.PI * (((pant ? 2 : 1) * n + k * 5) % 12) / 12);
+          const up = ph > 0.4 ? -2 : ph > -0.4 ? -1 : 0;                 // 들숨에 어깨가 올라간다
+          g.drawImage(sprite[k], 0, 22, 24, 8, x, y + 44, 48, 16);        // 다리는 그대로
+          g.drawImage(sprite[k], 0, 0, 24, 23, x, y + up, 48, 46);        // 머리·몸이 오르내린다
+          if (pant) {
+            if (ph < -0.4) { g.fillStyle = '#fff'; g.fillRect(x + 32, y + 26, 4, 2); g.fillRect(x + 38, y + 24, 3, 3); }   // 헉헉 입김
+            g.fillStyle = '#6ec6ff'; g.fillRect(x + 42, y + 8 + ((n + k) % 6) * 2, 2, 3);                                   // 땀방울
+          }
+          g.fillStyle = ink; g.font = '12px Galmuri11, sans-serif'; g.fillText(p.name, x + 24, y + 70);
+        });
+      });
+      const hop = n % 6 < 3 ? 0 : -3;
+      g.drawImage(tig, W - 70, H - 52 + hop, 48, 42);
+      g.fillStyle = '#fff'; g.fillRect(20, H - 26, 16, 16); g.fillStyle = ink; g.fillRect(24, H - 22, 4, 4); g.fillRect(30, H - 16, 4, 4);   // 공
+    }
+    return { W, H, frame };
+  }
+  function lockerPlay(cv, list) {
+    const L = locker(list); cv.width = L.W; cv.height = L.H;
+    const g = cv.getContext('2d'); let n = 0;
+    (function tick() { if (n && !cv.isConnected) return; L.frame(g, n % 12); n++; setTimeout(tick, 130); })();
+  }
+  function lockerGif(list) {
+    const L = locker(list), cv = document.createElement('canvas'); cv.width = L.W; cv.height = L.H;
+    const g = cv.getContext('2d', { willReadFrequently: true });
+    return Gif.encode([...Array(12).keys()].map(n => { L.frame(g, n); return g.getImageData(0, 0, L.W, L.H); }), Array(12).fill(13));
   }
   const showPlayer = () => document.getElementById('player').scrollIntoView();
   function squad() {
@@ -400,13 +442,14 @@
     const door = meP ? '<p class="muted">프로필은 본인만 바꿀 수 있어요.</p>'
       : `<label>${esc(p.name)} 본인이면 로그인 번호 10자리<input id="mynum" inputmode="numeric" autocomplete="off" maxlength="14"></label><button class="btn wide" id="login">로그인</button>`;
     view.innerHTML = `
-    <section class="card"><h2>🐯 우리 팀 단체 사진</h2><canvas class="pitch" id="team"></canvas>
-      <button class="btn" id="teamPic">단체 사진 보내기</button></section>
-    <section class="card"><h2>활동 멤버 ${all.length}명</h2>
+    <section class="card"><h2>🚪 라커룸 <span class="tag">${weekOf()} 업데이트</span></h2><canvas class="pitch" id="team"></canvas>
+      <p class="muted">경기 끝나고 숨 고르는 중이에요. 자리는 매주 월요일에 새로 바뀌어요.</p>
+      <button class="btn" id="teamGif">움직이는 그림(GIF) 보내기</button><button class="btn alt" id="teamPic">그림 한 장 보내기</button></section>
+    <section class="card"><h2>팀구성 ${all.length}명</h2>
       <p class="muted">${meP ? `<b>${esc(meP.name)}</b> 님으로 로그인했어요. 내 카드를 누르면 포지션을 고르고, 아래에서 프로필을 바꿔요. <button class="chip" id="logout">로그아웃</button>` : '내 카드를 누르고 로그인 번호 10자리를 넣으면, 내 포지션과 프로필을 직접 바꿀 수 있어요. 번호는 총무에게 받으세요.'}</p>
       ${squadBoard(all)}${resting.length ? `<h3>쉬는 중 ${resting.length}명</h3><div class="grid">${resting.map(pcard).join('')}</div>` : ''}</section>
     <section class="card" id="player"><h2>${esc(p.name)} <span class="muted">${esc(p.role)}</span>${self ? ' <span class="tag">나</span>' : ''}</h2>
-      <div class="two"><div style="text-align:center"><canvas class="dot" id="me" style="width:120px;height:150px"></canvas><div>No.${esc(c.num)} · ${p.pos.join('·') || '자리 미정'}</div><div class="muted">${esc(p.foot)}${p.rest ? ' · 쉬는 중' : ''}</div></div>
+      <div class="two"><div style="text-align:center"><canvas class="dot" id="me" style="width:120px;height:150px"></canvas><div>No.${esc(c.num)} · ${p.pos.join('·') || '자리 미정'}</div><div class="muted">${esc(p.foot)}${p.rest ? ' · 쉬는 중' : ''}</div>${p.like.length ? `<div class="muted">선호 ♥ ${p.like.join('·')}</div>` : ''}<div class="tel">${TEL ? (telLine(p.id) ? '📞 ' + telLine(p.id) : '<span class="muted">📞 연락처 없음</span>') : '<span class="muted">📞 연락처는 로그인하면 보여요</span>'}</div></div>
       <div>${p.say ? `<p>“${esc(p.say)}”</p>` : ''}${edit ? looks : door}</div></div>
       ${self ? `<div class="two"><label>주발<select data-f="foot">${['', '오른발', '왼발', '양발'].map(f => `<option value="${f}"${f === p.foot ? ' selected' : ''}>${f || '안 적음'}</option>`).join('')}</select></label>
         <label>한마디<input data-f="say" maxlength="40" value="${esc(p.say)}" placeholder="예) 왼발의 마법사"></label></div>
@@ -415,12 +458,14 @@
       ${edit ? '<button class="btn wide" id="editpos">가능 포지션 고르기</button>' : ''}
       <button class="btn" id="card">선수 카드 보내기</button>
     </section>
+    ${TEL ? `<section class="card tel"><h2>📞 비상연락망 <span class="tag">로그인한 선수만 보여요</span></h2>${everyone.filter(x => TEL[x.id]).sort((a, b) => a.name.localeCompare(b.name, 'ko')).map(x => `<div class="row"><span class="grow">${esc(x.name)}</span>${telLine(x.id)}</div>`).join('')}<p class="muted">밖으로 퍼 나르지 말아 주세요.</p></section>` : ''}
     <section class="card"><h2>선수 추가</h2>
       <label>새 선수 이름<input id="nn" maxlength="12"></label>
       <label>자리<select id="np">${options(['ST', 'LW', 'RW', 'AM', 'CM', 'DM', 'CB', 'LB', 'RB', 'GK'])}</select></label>
       <button class="btn" id="add">선수 추가</button>
     </section>`;
-    Pixel.draw($('#me'), c); paint(view); teamPhoto($('#team'), all);
+    Pixel.draw($('#me'), c); paint(view); lockerPlay($('#team'), all);
+    if ((m || Admin.key()) && !TEL) Prof.tel().then(v => { if (v && !TEL) { TEL = v; if (current === 'squad' && !dlg.open) { const y = scrollY; squad(); scrollTo(0, y); } } });
     view.onchange = e => {
       const t = e.target, k = t.dataset.c;
       if (k) setProf(p, { [k]: ['style', 'hair', 'skin', 'face'].includes(k) ? +t.value : t.value });
@@ -432,9 +477,10 @@
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.p) { sel = b.dataset.p; const y = scrollY; squad(); scrollTo(0, y); canEdit(players().find(x => x.id === sel)) ? posBox(sel) : showPlayer(); }
       else if (b.id === 'editpos') posBox(p.id);
-      else if (b.id === 'teamPic') shareAll([png($('#team'), 'bupamfc_team.png')], '부팜FC 단체 사진');
+      else if (b.id === 'teamPic') shareAll([png($('#team'), 'bupamfc_locker.png')], '부팜FC 라커룸');
+      else if (b.id === 'teamGif') { b.textContent = '만드는 중…'; b.disabled = true; setTimeout(() => { const blob = lockerGif(all); b.textContent = `보내기 (${(blob.size / 1e6).toFixed(1)}MB 준비됨)`; b.disabled = false; b.id = 'teamGo'; b.onclick = ev => { ev.stopPropagation(); share(blob, 'bupamfc_locker.gif', '부팜FC 라커룸'); }; }, 60); }
       else if (b.dataset.rest) { setProf(p, { rest: b.dataset.rest === '1' }); squad(); }
-      else if (b.id === 'logout') { Prof.logout(); squad(); toast('로그아웃했어요'); }
+      else if (b.id === 'logout') { Prof.logout(); TEL = null; squad(); toast('로그아웃했어요'); }
       else if (b.id === 'login') {
         const k = $('#mynum').value.replace(/\D/g, '');
         if (k.length !== 10) return toast('번호 10자리를 넣어 주세요');
@@ -461,6 +507,16 @@
   // ---------- 기록 ----------
   const OURS = ['4-2-3-1', '4-2-3-1 (파브레가스식)', '4-1-2-1-2', '4-3-3', '4-3-3 지역방어', '4-4-2', '3-5-2', '3-4-3', '5-3-2', '기타'];
   const THEIRS = ['모름', '4-4-2', '4-3-3', '4-2-3-1', '4-1-2-1-2', '3-5-2', '3-4-3', '5-3-2', '기타'];
+  // 조직도: 해마다 한 줄씩 더한다 (맨 앞이 회장)
+  const ORG = { 2027: [['회장', '김명한'], ['단장', '전광준'], ['감독', '박재주'], ['총무', '김민석']] };
+  let orgYear = Math.max(...Object.keys(ORG));
+  function orgCard() {
+    const all = players(), box = ([role, name]) => { const p = all.find(x => x.name === name); return `<div class="box"><b>${esc(role)}</b>${p ? `<canvas class="dot" data-pid="${p.id}"></canvas>` : ''}${esc(name)}</div>`; };
+    const [top, ...rest] = ORG[orgYear];
+    return `<section class="card"><h2>📋 ${orgYear}년 조직도</h2>
+      ${Object.keys(ORG).length > 1 ? `<div class="chips">${Object.keys(ORG).sort().reverse().map(y => `<button class="chip" data-org="${y}" aria-pressed="${y == orgYear}">${y}년</button>`).join('')}</div>` : ''}
+      <div class="org"><div class="top">${box(top)}</div><div class="line"></div><div class="rowx">${rest.map(box).join('')}</div></div></section>`;
+  }
   function records() {
     const ms = [...S.matches].sort((a, b) => b.date.localeCompare(a.date));
     const n = r => ms.filter(m => Math.sign(m.us - m.them) === r).length;
@@ -468,6 +524,7 @@
     ms.forEach(m => m.scorers.split(/[,\s]+/).filter(Boolean).forEach(s => goals[s] = (goals[s] || 0) + 1));
     view.innerHTML = `
     <section class="card" id="memories"></section>
+    ${orgCard()}
     <section class="card"><h2>지난 대회</h2><p><b>2025년 9월 약사 축구대회 (대전)</b><br>1승 2무 1패</p></section>
     <section class="card"><h2>경기 추가</h2>
       <div class="two"><label>날짜<input type="date" id="md" value="${new Date().toLocaleDateString('sv')}"></label><label>상대<input id="mo" maxlength="20"></label>
@@ -484,6 +541,7 @@
       ${Object.keys(goals).length ? `<h3>득점 순위</h3>${Object.entries(goals).sort((a, b) => b[1] - a[1]).map(([k, v], i) => `<div class="row"><span class="grow">${i + 1}. ${esc(k)}</span>${v}골</div>`).join('')}` : ''}
     </section>
     ${teamCards()}`;
+    paint(view);
     Photos.mount($('#memories'), { toast, send: (cv, name, text) => shareAll([png(cv, name)], text) });
     view.oninput = null;
     view.onchange = e => {
@@ -496,6 +554,7 @@
     view.onclick = e => {
       const b = e.target.closest('button'); if (!b) return;
       if (['join', 'leave', 'exp'].includes(b.id)) teamClick(b);
+      else if (b.dataset.org) { orgYear = +b.dataset.org; records(); }
       else if (b.id === 'save') {
         const opp = $('#mo').value.trim(); if (!opp || !$('#md').value) return toast('날짜와 상대를 적어 주세요');
         S.matches.push({ id: Date.now(), date: $('#md').value, opp, us: +$('#mu').value || 0, them: +$('#mt').value || 0, scorers: $('#ms').value.trim(), memo: $('#mm').value.trim(), tac: $('#mtac').value, oform: $('#mof').value, oppNote: $('#mon').value.trim() });
