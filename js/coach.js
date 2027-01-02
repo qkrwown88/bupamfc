@@ -81,7 +81,9 @@ window.Coach = (() => {
     return slots.map((s, i) => ({ pos: s[0], x: s[1], y: s[2], p: out[i], off: out[i] ? cost(out[i], s[0]) >= 6 : false }));
   }
   // 1~4쿼터: 적게 뛴 사람 먼저, 같으면 날마다 바뀌는 순서. 키퍼는 온 키퍼끼리 번갈아
-  function quarters(form, players, seed) {
+  // form 은 한 가지(글자)이거나 쿼터마다 하나씩(4개 묶음)
+  function quarters(forms, players, seed) {
+    const fo = q => Array.isArray(forms) ? (FORMS[forms[q]] ? forms[q] : forms.find(f => FORMS[f])) : forms;
     // 늘 가나다 앞사람이 더 뛰지 않게, 날짜로 순서를 섞는다 (같은 날에는 누가 봐도 같은 순서)
     const day = new Date().toLocaleDateString('sv');
     const luck = p => [...day + (seed || '') + p.id].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
@@ -89,6 +91,7 @@ window.Coach = (() => {
     const played = {}, keepers = players.filter(p => p.pos[0] === 'GK');
     const fair = (a, b) => (played[a.id] || 0) - (played[b.id] || 0);
     return [0, 1, 2, 3].map(q => {
+      const form = fo(q);
       const gk = keepers.length ? keepers[q % keepers.length] : null;
       const need = gk ? 10 : 11, cand = players.filter(p => !keepers.includes(p)).sort(fair);
       // 덜 뛴 사람은 꼭 넣고, 같은 횟수로 뛴 사람끼리는 빈 자리와 어울리는 선수를 먼저 고른다
@@ -114,7 +117,7 @@ window.Coach = (() => {
       if (gk) line[0].off = false;
       line.forEach(s => { if (s.p) played[s.p.id] = (played[s.p.id] || 0) + 1; });
       const on = new Set(line.map(s => s.p && s.p.id));
-      return { line, rest: players.filter(p => !on.has(p.id)) };
+      return { form, line, rest: players.filter(p => !on.has(p.id)) };
     });
   }
   return { FORMS, OPP, TRAITS, WEATHER, PITCH, SCORE, advise, lineup, quarters };

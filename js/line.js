@@ -26,7 +26,8 @@ window.Line = (() => {
     if (v.st === 'hold') return { st: 'hold', date: v.date };
     if (v.st !== 'open' || !window.Coach || !Coach.FORMS[v.form] || !Array.isArray(v.q) || v.q.length !== 4) return {};
     const id = x => String(x ?? '').slice(0, 40), rows = a => Array.isArray(a) ? a : [];
-    return { st: 'open', date: v.date, form: v.form, weather: String(v.weather ?? '').slice(0, 10),
+    const fs = [0, 1, 2, 3].map(n => Coach.FORMS[rows(v.fs)[n]] ? v.fs[n] : v.form);
+    return { st: 'open', date: v.date, form: v.form, fs, weather: String(v.weather ?? '').slice(0, 10),
       q: v.q.map(r => rows(r).slice(0, 11).map(s => [id(rows(s)[0]), rows(s)[1] ? 1 : 0])),
       rest: [0, 1, 2, 3].map(n => rows(rows(v.rest)[n]).slice(0, 60).map(id)) };
   }

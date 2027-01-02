@@ -97,7 +97,6 @@
   const q = { opp: '모름', traits: [], weather: '맑음', pitch: '인조잔디(보통)', score: '경기 전·동점' };
   function coach() {
     view.innerHTML = `
-    <figure class="cover"><img src="cover.jpg" alt="노랑 검정 호랑이 줄무늬 유니폼을 입은 블록 모양 선수들이 공을 몰고 달리는 그림" width="960" height="540"><figcaption>우리는 부팜 FC! <small>AI로 그린 연출 그림</small></figcaption></figure>
     <section class="card"><h2>상대와 오늘 조건</h2>
       <div class="two">
         <label>상대 포메이션<select data-q="opp">${options(Coach.OPP, q.opp)}</select></label>
@@ -108,14 +107,15 @@
       <label>상대 특징 (여러 개)</label>
       <div class="chips">${Object.entries(Coach.TRAITS).map(([k, v]) => `<button class="chip" data-trait="${k}" aria-pressed="${q.traits.includes(k)}">${v[0]}</button>`).join('')}</div>
     </section>
-    <div id="advice"></div>`;
+    <div id="advice"></div>
+    <figure class="cover"><img src="cover.jpg" alt="노랑 검정 호랑이 줄무늬 유니폼을 입은 블록 모양 선수들이 공을 몰고 달리는 그림" width="960" height="540"><figcaption><small>우리는 부팜 FC! · AI로 그린 연출 그림</small></figcaption></figure>`;
     const draw = () => {
       const a = Coach.advise(q);
       const list = x => `<ul>${x.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`;
       $('#advice').innerHTML = `
       <section class="card"><h2>수석코치 박감독 추천</h2><div class="big">${a.form}</div><p>${esc(a.why)}</p>
         <h3>⚔ 공격</h3>${list(a.att)}<h3>🛡 수비</h3>${list(a.def)}<h3>🌦 오늘 조건</h3>${list(a.extra)}
-        <button class="btn wide" id="toLineup">⚽ 라인업·경기 달력 보러 가기</button><button class="btn alt" id="copyTxt">조언 글로 복사</button></section>
+        <button class="btn wide" id="toLineup">⚽ 라인업·일정 달력 보러 가기</button><button class="btn alt" id="copyTxt">조언 글로 복사</button></section>
       <section class="card"><h2>👟 축구화</h2><div class="big">${a.shoe}</div><p>${esc(a.shoeWhy)}</p></section>`;
       $('#copyTxt').onclick = () => copy([`[부팜FC 수석코치 박감독] ${a.form} (상대 ${q.opp} · ${q.weather} · ${q.pitch})`,
         '공격: ' + a.att.join(' / '), '수비: ' + a.def.join(' / '), '축구화: ' + a.shoe].join('\n'));
@@ -135,7 +135,8 @@
   view.addEventListener('touchmove', e => { if (dragging) e.preventDefault(); }, { passive: false });
   view.addEventListener('contextmenu', e => { if (e.target.closest('[data-who]')) e.preventDefault(); });
   const dlabel = d => { const x = new Date(d + 'T00:00'); return `${x.getMonth() + 1}월 ${x.getDate()}일`; };
-  const lineText = (form, qs) => [`[부팜FC 선발] ${form}`, ...qs.map((x, n) => `${n + 1}쿼터: ` + x.line.map(s => `${s.pos} ${s.p ? s.p.name : '-'}${s.off ? '*' : ''}`).join(' / ') + (x.rest.length ? `\n  쉼: ${x.rest.map(p => p.name).join(', ')}` : ''))].join('\n');
+  const formsOf = qs => { const u = [...new Set(qs.map(x => x.form))]; return u.length === 1 ? u[0] : qs.map(x => x.form).join(' → '); };
+  const lineText = (form, qs) => [`[부팜FC 선발] ${formsOf(qs)}`, ...qs.map((x, n) => `${n + 1}쿼터(${x.form}): ` + x.line.map(s => `${s.pos} ${s.p ? s.p.name : '-'}${s.off ? '*' : ''}`).join(' / ') + (x.rest.length ? `\n  쉼: ${x.rest.map(p => p.name).join(', ')}` : ''))].join('\n');
   const lineFiles = (a, qs) => qs.map((x, n) => { const cv = document.createElement('canvas'); drawLineup(cv, a, x, n + 1); return png(cv, `bupamfc_${n + 1}Q.png`); });
   // 선수들이 보는 화면: 발표된 라인업만 보여 준다
   function lineupTab() {
@@ -143,7 +144,7 @@
     let a = null, qs = null;
     if (L.st === 'open') {
       a = { form: L.form, weather: L.weather };
-      qs = L.q.map((row, n) => ({ line: Coach.FORMS[L.form].map((s, i) => ({ pos: s[0], x: s[1], y: s[2], p: by((row[i] || [])[0]), off: !!(row[i] || [])[1] })), rest: L.rest[n].map(by).filter(Boolean) }));
+      qs = L.q.map((row, n) => ({ form: L.fs[n], line: Coach.FORMS[L.fs[n]].map((s, i) => ({ pos: s[0], x: s[1], y: s[2], p: by((row[i] || [])[0]), off: !!(row[i] || [])[1] })), rest: L.rest[n].map(by).filter(Boolean) }));
     }
     view.innerHTML = (qs ? `<section class="card"><h2>📢 발표된 라인업 <span class="tag">${dlabel(L.date)} 경기</span></h2>
         <div class="qtabs">${[0, 1, 2, 3].map(n => `<button class="chip" data-q4="${n}">${n + 1}쿼터</button>`).join('')}</div>
@@ -162,7 +163,7 @@
       const b = e.target.closest('button'); if (!b || !qs) return;
       if (b.dataset.q4) { quarter = +b.dataset.q4; draw(); }
       else if (b.id === 'copyTxt') copy(lineText(a.form, qs));
-      else if (b.id === 'sendImg') shareAll(lineFiles(a, qs), `부팜FC ${a.form} 1~4쿼터 선발`);
+      else if (b.id === 'sendImg') shareAll(lineFiles(a, qs), `부팜FC ${formsOf(qs)} 1~4쿼터 선발`);
     };
     draw(); boardPlay(() => qs && [a, qs[quarter], quarter + 1]);
     Sched.mount($('#cal'), { toast, copy }, false);
@@ -208,7 +209,7 @@
     else {
       if (!present.size) return toast('오늘 온 사람을 먼저 골라 주세요');
       if (!confirm(`${present.size}명으로 짠 1~4쿼터 라인업을 지금 발표할까요? 모두에게 보여요.`)) return;
-      d = { st: 'open', date, form: a.form, weather: q.weather, q: qs.map(x => x.line.map(s => [s.p ? s.p.id : '', s.off ? 1 : 0])), rest: qs.map(x => x.rest.map(p => p.id)), at: Date.now() };
+      d = { st: 'open', date, form: qs[0].form, fs: qs.map(x => x.form), weather: q.weather, q: qs.map(x => x.line.map(s => [s.p ? s.p.id : '', s.off ? 1 : 0])), rest: qs.map(x => x.rest.map(p => p.id)), at: Date.now() };
     }
     const r = await Line.put(d);
     // 발표하면 그날 참석 기록도 같이 남긴다
@@ -240,8 +241,9 @@
       <div>
         <section class="card" data-drop="in"><h2>오늘 온 사람 <span class="tag" id="cnt"></span></h2><div class="chips" id="here"></div></section>
         <section class="card" data-drop="in">
-          <label>포메이션 <span class="muted">(누르면 바로 바뀌어요)</span></label><div class="qtabs" id="forms"></div>
           <div class="qtabs">${[0, 1, 2, 3].map(n => `<button class="chip" data-q4="${n}">${n + 1}쿼터</button>`).join('')}</div>
+          <label id="formsLabel">포메이션</label><div class="qtabs" id="forms"></div>
+          <button class="chip" id="sameForm">이 포메이션을 1~4쿼터 모두에</button>
           <canvas class="pitch" id="board"></canvas>
           <p class="muted">온 사람을 누르면 1~4쿼터가 바로 자동 배정돼요. 덜 뛴 사람 먼저, 순서는 랜덤. 이름 옆 숫자는 뛰는 쿼터 수, * 는 원래 자리가 아닌 선수.</p>
           <button class="btn wide" id="dice">🎲 랜덤으로 다시 배정</button>
@@ -250,14 +252,19 @@
     </div>
     <section class="card" id="cal"></section>`;
     const formName = () => Coach.FORMS[S.form] ? S.form : Coach.advise(q).form;
+    // 쿼터마다 따로 고른 포메이션. 안 고른 쿼터는 위의 기본 포메이션
+    const fs = () => [0, 1, 2, 3].map(n => Coach.FORMS[(S.forms || [])[n]] ? S.forms[n] : formName());
     const draw = () => {
-      a = { form: formName() }; qs = Coach.quarters(a.form, all.filter(p => present.has(p.id)), S.seed);
+      a = { form: formName() }; qs = Coach.quarters(fs(), all.filter(p => present.has(p.id)), S.seed);
       const times = {}; qs.forEach(x => x.line.forEach(s => s.p && (times[s.p.id] = (times[s.p.id] || 0) + 1)));
       $('#cnt').textContent = present.size + '명';
       $('#here').innerHTML = all.filter(p => present.has(p.id)).map(p => `<button class="chip" data-who="${p.id}" aria-pressed="true">${esc(p.name)} <b>${times[p.id] || 0}</b></button>`).join('') || '<span class="muted">아직 없어요. 이름을 골라 주세요.</span>';
       view.querySelectorAll('.pool [data-who]').forEach(b => b.setAttribute('aria-pressed', present.has(b.dataset.who)));
       view.querySelectorAll('[data-q4]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.q4 === quarter));
-      $('#forms').innerHTML = `<button class="chip" data-form="auto" aria-pressed="${!Coach.FORMS[S.form]}">코치 추천 (${Coach.advise(q).form})</button>` + Object.keys(Coach.FORMS).map(f => `<button class="chip" data-form="${f}" aria-pressed="${S.form === f}">${f}</button>`).join('');
+      const now = fs(), mine = Coach.FORMS[(S.forms || [])[quarter]];
+      view.querySelectorAll('[data-q4]').forEach((b, n) => { b.innerHTML = `${n + 1}쿼터 <small>${now[n]}</small>`; });
+      $('#formsLabel').innerHTML = `${quarter + 1}쿼터 포메이션 <span class="muted">(쿼터마다 따로 고를 수 있어요)</span>`;
+      $('#forms').innerHTML = `<button class="chip" data-form="auto" aria-pressed="${!mine && !Coach.FORMS[S.form]}">코치 추천 (${Coach.advise(q).form})</button>` + Object.keys(Coach.FORMS).map(f => `<button class="chip" data-form="${f}" aria-pressed="${now[quarter] === f && !(f === Coach.advise(q).form && !mine && !Coach.FORMS[S.form])}">${f}</button>`).join('');
       drawLineup($('#board'), a, qs[quarter], quarter + 1);
     };
     const set = (id, on) => { on ? present.add(id) : present.delete(id); S.present = [...present]; keep(); draw(); };
@@ -267,13 +274,14 @@
       if (b.dataset.adm) adminAct(b.dataset.adm, a, qs, present);
       else if (b.dataset.who) { if (b.dataset.who !== draggedId || Date.now() - draggedAt > 400) set(b.dataset.who, !present.has(b.dataset.who)); }
       else if (b.dataset.q4) { quarter = +b.dataset.q4; draw(); }
-      else if (b.dataset.form) { S.form = b.dataset.form === 'auto' ? '' : b.dataset.form; keep(); draw(); }
+      else if (b.dataset.form) { const fsel = b.dataset.form === 'auto' ? '' : b.dataset.form; S.forms = [0, 1, 2, 3].map(n => n === quarter ? fsel : (S.forms || [])[n] || ''); keep(); draw(); }
+      else if (b.id === 'sameForm') { S.form = fs()[quarter] === Coach.advise(q).form && !Coach.FORMS[(S.forms || [])[quarter]] && !Coach.FORMS[S.form] ? '' : fs()[quarter]; S.forms = []; keep(); draw(); toast(`1~4쿼터 모두 ${fs()[0]}`); }
       else if (b.id === 'dice') { S.seed = String(Math.random()).slice(2, 10); keep(); draw(); toast('1~4쿼터를 다시 섞었어요'); }
       else if (b.id === 'all' || b.id === 'none') { present.clear(); if (b.id === 'all') all.forEach(p => present.add(p.id)); S.present = [...present]; keep(); draw(); }
-      else if (b.id === 'copyTxt') copy([`[부팜FC 선발] ${a.form}`, ...qs.map((x, n) => `${n + 1}쿼터: ` + x.line.map(s => `${s.pos} ${s.p ? s.p.name : '-'}${s.off ? '*' : ''}`).join(' / ') + (x.rest.length ? `\n  쉼: ${x.rest.map(p => p.name).join(', ')}` : ''))].join('\n'));
+      else if (b.id === 'copyTxt') copy(lineText(a.form, qs));
       else if (b.id === 'sendImg') {
         if (!present.size) return toast('오늘 온 사람을 먼저 골라 주세요');
-        shareAll(qs.map((x, n) => { const cv = document.createElement('canvas'); drawLineup(cv, a, x, n + 1); return png(cv, `bupamfc_${n + 1}Q.png`); }), `부팜FC ${a.form} 1~4쿼터 선발`);
+        shareAll(qs.map((x, n) => { const cv = document.createElement('canvas'); drawLineup(cv, a, x, n + 1); return png(cv, `bupamfc_${n + 1}Q.png`); }), `부팜FC ${formsOf(qs)} 1~4쿼터 선발`);
       }
     };
     view.onpointerdown = e => {
@@ -326,7 +334,7 @@
     g.strokeRect(150, 50, 300, 110); g.strokeRect(150, 680, 300, 110);
     g.fillStyle = '#1b1b1f'; g.fillRect(0, 0, 600, 40);
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#f7b520'; g.font = 'bold 22px Galmuri11, sans-serif';
-    g.fillText(`부팜 FC  ${no}쿼터  ·  ${a.form}  ·  ${a.weather || q.weather}`, 300, 21);
+    g.fillText(`부팜 FC  ${no}쿼터  ·  ${quarter.form || a.form}  ·  ${a.weather || q.weather}`, 300, 21);
     line.forEach((s, i) => {
       const x = s.x * 6, y = 40 + s.y * 7.5;
       if (s.p) { const c = charOf(s.p); Pixel.draw(tmpCv, c, { act: c.act, f: (f + i * 5) % 12 }); g.drawImage(tmpCv, x - 36, y - 64, 72, 90); }
@@ -350,10 +358,10 @@
     }
   }
 
-  // ---------- 전술 GIF ----------
+  // ---------- 경기계획 (예전 이름: 전술 GIF) ----------
   function tactics() {
     let cur = Tactics.LIST[0];
-    view.innerHTML = `<section class="card"><h2>전술 GIF</h2>
+    view.innerHTML = `<section class="card"><h2>경기계획</h2>
       <div class="chips">${Tactics.LIST.map(t => `<button class="chip" data-t="${t.id}">${t.title}</button>`).join('')}</div>
       <p class="muted" id="from"></p><div id="stage"></div>
       <button class="btn wide" id="gif">GIF로 만들어 카톡에 보내기</button>
