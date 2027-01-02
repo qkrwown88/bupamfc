@@ -19,7 +19,8 @@ window.Sync = (() => {
     logs: (v, k) => ({ id: k, batch: num(v.batch), pid: text(v.pid, 40), rule: text(v.rule, 40), v: num(v.v), day: text(v.day, 10) }),
     matches: (v, k) => ({ id: num(k), date: text(v.date, 10), opp: text(v.opp, 20), us: num(v.us), them: num(v.them), scorers: text(v.scorers, 200), memo: text(v.memo, 300), tac: text(v.tac, 30), oform: text(v.oform, 12), oppNote: text(v.oppNote, 300) }),
     extra: (v, k) => ({ id: k, name: text(v.name, 12), role: '', foot: '', pos: [].concat(v.pos || []).filter(p => /^(ST|LW|RW|AM|CM|DM|CB|LB|RB|GK)$/.test(p)), base: 0, games: 0 }),
-    chars: v => { const o = {}; ['style', 'hair', 'skin'].forEach(f => { if (v[f] != null) o[f] = Math.min(5, Math.max(0, num(v[f]) | 0)); });
+    chars: v => { const o = {}; ['style', 'hair', 'skin', 'face'].forEach(f => { if (v[f] != null) o[f] = Math.min(f === 'hair' ? 5 : 15, Math.max(0, num(v[f]) | 0)); });
+      if (o.style > 11) o.style = 11;
       if (o.skin > 3) o.skin = 3; if (/^#[0-9a-f]{6}$/i.test(v.kit)) o.kit = v.kit; if (v.num != null) o.num = text(v.num, 3); return o; },
     pos: v => ({ p: text(v.p, 40) }),
     names: v => ({ n: text(v.n, 12) }),

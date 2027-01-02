@@ -14,7 +14,8 @@ window.Prof = (() => {
     if (!v || typeof v !== 'object') return null;
     const d = {};
     if (typeof v.pos === 'string') d.pos = v.pos.split(',').filter(x => /^(ST|LW|RW|AM|CM|DM|CB|LB|RB|GK)$/.test(x)).slice(0, 10).join(',');
-    if (v.style != null) d.style = int(v.style, 5);
+    if (v.style != null) d.style = int(v.style, 11);
+    if (v.face != null) d.face = int(v.face, 15);
     if (v.hair != null) d.hair = int(v.hair, 5);
     if (v.skin != null) d.skin = int(v.skin, 3);
     if (/^#[0-9a-f]{6}$/i.test(v.kit)) d.kit = v.kit;

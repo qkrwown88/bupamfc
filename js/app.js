@@ -37,12 +37,12 @@
       return { ...p, pos: own != null ? own.split(',').filter(x => POSNAME[x]) : p.pos, foot: d.foot ?? p.foot, say: d.say || '', rest: !!d.rest, i };
     });
   }
-  const LOOK = ['style', 'hair', 'skin', 'kit', 'num'];
+  const LOOK = ['style', 'hair', 'skin', 'face', 'kit', 'num'];
   const charOf = p => { const d = Prof.get(p.id) || {}; const c = { ...Pixel.defaults(p, p.i), ...S.chars[p.id], ...Object.fromEntries(LOOK.filter(k => d[k] != null).map(k => [k, d[k]])) }; c.kit = Pixel.kit(c.kit); return c; };
   // 내 프로필은 로그인한 본인만. 앱에서 새로 추가한 선수는 번호가 없어서 예전처럼 팀이 같이 고친다
   const mine = p => { const m = Prof.me(); return !!m && m.id === p.id; };
   const canEdit = p => mine(p) || S.extra.some(x => x.id === p.id);
-  const profOf = p => { const c = charOf(p); return { pos: p.pos.join(','), style: +c.style, hair: +c.hair, skin: +c.skin, kit: c.kit, num: String(c.num), foot: p.foot || '', say: p.say || '', rest: !!p.rest }; };
+  const profOf = p => { const c = charOf(p); return { pos: p.pos.join(','), style: +c.style, hair: +c.hair, skin: +c.skin, face: +c.face, kit: c.kit, num: String(c.num), foot: p.foot || '', say: p.say || '', rest: !!p.rest }; };
   function setProf(p, patch) {
     if (!mine(p)) {
       if (patch.pos != null) S.pos[p.id] = { p: patch.pos };
@@ -393,6 +393,7 @@
     const c = charOf(p), edit = canEdit(p), self = mine(p);
     const looks = `
         <label>머리 모양<select data-c="style">${Pixel.STYLES.map((s, i) => `<option value="${i}"${i == c.style ? ' selected' : ''}>${s}</option>`).join('')}</select></label>
+        <label>표정<select data-c="face">${Pixel.FACES.map((s, i) => `<option value="${i}"${i == c.face ? ' selected' : ''}>${s}</option>`).join('')}</select></label>
         <label>머리 색<select data-c="hair">${['검정', '갈색', '금발', '은발', '빨강', '민트'].map((s, i) => `<option value="${i}"${i == c.hair ? ' selected' : ''}>${s}</option>`).join('')}</select></label>
         <label>피부<select data-c="skin">${['밝게', '보통', '그을림', '진하게'].map((s, i) => `<option value="${i}"${i == c.skin ? ' selected' : ''}>${s}</option>`).join('')}</select></label>
         <div class="two"><label>유니폼<input type="color" data-c="kit" value="${esc(c.kit)}"></label><label>등번호<input data-c="num" inputmode="numeric" maxlength="3" value="${esc(c.num)}"></label></div>`;
@@ -422,7 +423,7 @@
     Pixel.draw($('#me'), c); paint(view); teamPhoto($('#team'), all);
     view.onchange = e => {
       const t = e.target, k = t.dataset.c;
-      if (k) setProf(p, { [k]: ['style', 'hair', 'skin'].includes(k) ? +t.value : t.value });
+      if (k) setProf(p, { [k]: ['style', 'hair', 'skin', 'face'].includes(k) ? +t.value : t.value });
       else if (t.dataset.f) setProf(p, { [t.dataset.f]: t.value });
       else return;
       squad();
