@@ -88,3 +88,10 @@ dialog::backdrop{background:rgba(27,27,31,.55)}
 .org .box b{display:block;background:var(--gold);border:2px solid var(--ink);font-size:12px;margin-bottom:4px}
 .org .box canvas{width:48px;height:60px;display:block;margin:0 auto}
 .tel a{color:var(--ink);font-weight:bold}
+.stamps{border-top:3px dashed var(--mint);margin-top:12px;padding-top:4px}
+.stamps h3{color:var(--ink)}
+.stampgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;max-width:340px}
+.stamp{aspect-ratio:1;border:2px dashed #cfc7b4;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#cfc7b4;font-size:12px;line-height:1.1}
+.stamp.on{border:3px solid var(--ink);background:var(--mint);color:var(--ink);font-weight:bold;transform:rotate(-6deg)}
+.stamp.on:nth-child(even){transform:rotate(5deg)}
+.stamp b{font-size:16px}.stamp small{font-size:9px;font-weight:normal}
