@@ -29,6 +29,13 @@ window.Tactics = (() => {
     return out;
   }
   const W = 400, H = 600;
+  const mini = document.createElement('canvas'), looks = {};
+  const seed = key => [...key].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 9973, 7);
+  function lookOf(key, mine) {
+    const h = seed(key);
+    return looks[key + mine] || (looks[key + mine] = { skin: h % 3, hair: mine ? [0, 0, 1][h % 3] : 0, style: mine ? [0, 9, 2, 6, 10, 1][h % 6] : [0, 3, 1][h % 3], face: h % 16, beard: 0,
+      kit: mine ? (key === 'GK' ? Pixel.KEEPER : Pixel.TEAM) : '#e5484d', plain: !mine });
+  }
   function render(g, t, A, B, k) {
     const e = k < .5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
     const X = x => 10 + x * 3.8, Y = y => 50 + y * 5;
@@ -47,12 +54,11 @@ window.Tactics = (() => {
       if (mine && (A.pos[key][0] !== B.pos[key][0] || A.pos[key][1] !== B.pos[key][1])) {
         g.setLineDash([5, 4]); g.strokeStyle = '#ffcf4d'; g.beginPath(); g.moveTo(X(A.pos[key][0]), Y(A.pos[key][1])); g.lineTo(px, py); g.stroke(); g.setLineDash([]);
       }
-      // 도트 선수
-      g.fillStyle = '#1b1b1f'; g.fillRect(px - 10, py - 13, 20, 26); g.fillRect(px - 13, py - 3, 26, 10);
-      g.fillStyle = '#ffd9b8'; g.fillRect(px - 7, py - 11, 14, 10);
-      g.fillStyle = mine ? '#f7b520' : '#ff6f61'; g.fillRect(px - 11, py - 1, 22, 9); g.fillRect(px - 8, py - 1, 16, 12);
-      g.fillStyle = '#1b1b1f'; g.fillRect(px - 4, py - 8, 2, 3); g.fillRect(px + 2, py - 8, 2, 3);
-      if (mine) { g.font = '12px Galmuri11, sans-serif'; g.fillStyle = '#1b1b1f'; g.fillRect(px - 16, py + 13, 32, 14); g.fillStyle = '#fff'; g.fillText(key, px, py + 20); }
+      // 미니 선수: 우리는 호랑이 유니폼, 상대는 빨강. 움직이는 동안은 달린다
+      const moving = A.pos[key][0] !== B.pos[key][0] || A.pos[key][1] !== B.pos[key][1];
+      Pixel.draw(mini, lookOf(key, mine), { act: moving ? 'run' : 'idle', f: (Math.floor(k * 12) + seed(key)) % 12 });
+      g.imageSmoothingEnabled = false; g.drawImage(mini, px - 14, py - 22, 28, 35);
+      if (mine) { g.font = '11px Galmuri11, sans-serif'; g.fillStyle = '#1b1b1f'; g.fillRect(px - 14, py + 13, 28, 13); g.fillStyle = '#f7b520'; g.fillText(key, px, py + 20); }
     }
     const [bx, by] = mix(at(A, A.ball), at(B, B.ball)), qx = Math.round(X(bx)), qy = Math.round(Y(by));
     g.fillStyle = '#1b1b1f'; g.fillRect(qx - 6, qy - 6, 12, 12); g.fillStyle = '#fff'; g.fillRect(qx - 4, qy - 4, 8, 8); g.fillStyle = '#1b1b1f'; g.fillRect(qx - 1, qy - 1, 3, 3);

@@ -86,7 +86,22 @@ window.Coach = (() => {
     const fair = (a, b) => (played[a.id] || 0) - (played[b.id] || 0);
     return [0, 1, 2, 3].map(q => {
       const gk = keepers.length ? keepers[q % keepers.length] : null;
-      const need = gk ? 10 : 11, field = players.filter(p => !keepers.includes(p)).sort(fair).slice(0, need);
+      const need = gk ? 10 : 11, cand = players.filter(p => !keepers.includes(p)).sort(fair);
+      // 덜 뛴 사람은 꼭 넣고, 같은 횟수로 뛴 사람끼리는 빈 자리와 어울리는 선수를 먼저 고른다
+      let field = cand.slice(0, need);
+      if (cand.length > need) {
+        const cut = played[cand[need - 1].id] || 0, sure = cand.filter(p => (played[p.id] || 0) < cut), tied = cand.filter(p => (played[p.id] || 0) === cut);
+        const slots = FORMS[form].map(s => s[0]).filter(s => s !== 'GK').slice(0, need);
+        const n = s => cand.filter(p => p.pos.includes(s)).length, used = new Set();
+        let room = need - sure.length, left = slots.length;
+        field = [];
+        for (const s of [...slots].sort((x, y) => n(x) - n(y))) {
+          const mustSure = sure.filter(p => !used.has(p)), pool = left <= mustSure.length ? mustSure : mustSure.concat(room > 0 ? tied.filter(p => !used.has(p)) : []);
+          const best = pool.sort((x, y) => cost(x, s) - cost(y, s))[0];
+          if (!best) break;
+          used.add(best); field.push(best); left--; if (tied.includes(best)) room--;
+        }
+      }
       // 사람이 모자라면 쉬는 키퍼도 필드에서 뛴다
       field.push(...keepers.filter(p => p !== gk).sort(fair).slice(0, need - field.length));
       const line = lineup(form, gk ? [gk, ...field] : field);

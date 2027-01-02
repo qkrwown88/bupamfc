@@ -38,12 +38,12 @@
       return { ...p, like, pos: [...base, ...like.filter(k => !base.includes(k))], foot: d.foot ?? p.foot, say: d.say || '', rest: !!d.rest, i };
     });
   }
-  const LOOK = ['style', 'hair', 'skin', 'face', 'kit', 'num'];
+  const LOOK = ['style', 'hair', 'skin', 'face', 'beard', 'act', 'kit', 'num'];
   const charOf = p => { const d = Prof.get(p.id) || {}; const c = { ...Pixel.defaults(p, p.i), ...S.chars[p.id], ...Object.fromEntries(LOOK.filter(k => d[k] != null).map(k => [k, d[k]])) }; c.kit = Pixel.kit(c.kit); return c; };
   // 내 프로필은 로그인한 본인만. 앱에서 새로 추가한 선수는 번호가 없어서 예전처럼 팀이 같이 고친다
   const mine = p => { const m = Prof.me(); return !!m && m.id === p.id; };
   const canEdit = p => mine(p) || S.extra.some(x => x.id === p.id);
-  const profOf = p => { const c = charOf(p); return { pos: p.pos.join(','), style: +c.style, hair: +c.hair, skin: +c.skin, face: +c.face, kit: c.kit, num: String(c.num), foot: p.foot || '', say: p.say || '', rest: !!p.rest }; };
+  const profOf = p => { const c = charOf(p); return { pos: p.pos.join(','), style: +c.style, hair: +c.hair, skin: +c.skin, face: +c.face, beard: +c.beard || 0, act: c.act, kit: c.kit, num: String(c.num), foot: p.foot || '', say: p.say || '', rest: !!p.rest }; };
   function setProf(p, patch) {
     if (!mine(p)) {
       if (patch.pos != null) S.pos[p.id] = { p: patch.pos };
@@ -56,7 +56,18 @@
       else if (r !== 'ok') toast('인터넷이 안 돼서 저장하지 못했어요');
     });
   }
-  const paint = root => root.querySelectorAll('canvas[data-pid]').forEach(cv => { const p = players().find(x => x.id === cv.dataset.pid); Pixel.draw(cv, charOf(p)); });
+  // 선수 그림은 늘 움직인다 (12장이 한 바퀴). 화면에 보이는 것만 다시 그린다
+  let F = 0;
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function paint(root, seen) {
+    const all = players();
+    root.querySelectorAll('canvas[data-pid]').forEach(cv => {
+      if (seen) { const b = cv.getBoundingClientRect(); if (b.bottom < 0 || b.top > innerHeight || !b.width) return; }
+      const p = all.find(x => x.id === cv.dataset.pid); if (!p) return;
+      const c = charOf(p); Pixel.draw(cv, c, { act: c.act, f: F });
+    });
+  }
+  if (!still) setInterval(() => { if (document.hidden) return; F = (F + 1) % 12; paint(document, true); }, 140);
   const options = (list, cur) => list.map(v => `<option${v === cur ? ' selected' : ''}>${esc(v)}</option>`).join('');
 
   async function shareAll(files, text) {
@@ -394,13 +405,10 @@
     const seat = list.filter(p => !staff.some(s => s.p === p)).sort((x, y) => luck(x) - luck(y)), per = 9, rows = [];
     for (let i = 0; i < seat.length; i += per) rows.push(seat.slice(i, i + per));
     const W = 600, FLOOR = 150, TOP = 392, RH = 92, H = TOP + rows.length * RH + 30;
-    const mk = p => { const d = document.createElement('canvas'); Pixel.draw(d, charOf(p)); return d; };
-    const sprite = seat.map(mk), boss = staff.map(s => mk(s.p));
+    const look = seat.map(charOf), bossLook = staff.map(s => charOf(s.p)), tmp = document.createElement('canvas');
     const tig = document.createElement('canvas'); Pixel.tiger(tig);
     const ink = '#1b1b1f', YEL = '#f7b520', BLK = '#1b1b1f';
-    const { SW, SH, SPLIT } = Pixel, Z = 48 / SW;
-    const half = (g, d, x, y, up) => { g.drawImage(d, 0, SPLIT, SW, SH - SPLIT, x, y + SPLIT * Z, 48, (SH - SPLIT) * Z); g.drawImage(d, 0, 0, SW, SPLIT + 1, x, y + up, 48, (SPLIT + 1) * Z); };
-    const breath = (n, k, fast) => { const ph = Math.sin(2 * Math.PI * (((fast ? 2 : 1) * n + k * 5) % 12) / 12); return [ph > 0.4 ? -2 : ph > -0.4 ? -1 : 0, ph]; };
+    const put = (g, c, act, f, x, y) => { Pixel.draw(tmp, c, { act, f: f % 12 }); g.drawImage(tmp, x, y); };
     const tiger = (g, x, y, w, h) => { g.fillStyle = YEL; g.fillRect(x, y, w, h); g.fillStyle = BLK; for (let i = -h; i < w; i += 12) { g.beginPath(); g.moveTo(x + Math.max(0, i), y + (i < 0 ? -i : 0)); g.lineTo(x + Math.min(w, i + h), y + Math.min(h, h - (i + h - Math.min(w, i + h)))); g.lineTo(x + Math.min(w, i + h + 5), y + Math.min(h, h - (i + h + 5 - Math.min(w, i + h + 5)))); g.lineTo(x + Math.max(0, i + 5), y + (i + 5 < 0 ? -i - 5 : 0)); g.fill(); } };
     function frame(g, n) {
       g.imageSmoothingEnabled = false; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -434,9 +442,9 @@
       g.strokeStyle = '#fff'; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(cx - 14, 191); g.lineTo(cx + 8 + (n % 6), 180); g.stroke(); g.setLineDash([]);
       g.fillStyle = ink; g.fillRect(cx - 40, 226, 4, 26); g.fillRect(cx + 36, 226, 4, 26);
       staff.forEach((s, i) => {
-        const x = [cx - 176, cx - 116, cx + 68, cx + 128][i], y = 182, [up] = breath(n, i + 40);
+        const x = [cx - 176, cx - 116, cx + 68, cx + 128][i], y = 182;
         g.fillStyle = 'rgba(18,51,44,.2)'; g.fillRect(x + 8, y + 58, 32, 5);
-        half(g, boss[i], x, y, up);
+        put(g, bossLook[i], ['idle', 'wave', 'click', 'jump'][i] || 'idle', n + i * 3, x, y);
         g.fillStyle = BLK; g.fillRect(x - 4, y + 64, 56, 28); g.fillStyle = YEL; g.font = 'bold 11px Galmuri11, sans-serif'; g.fillText(s.role, x + 24, y + 71);
         g.fillStyle = '#fff'; g.font = '12px Galmuri11, sans-serif'; g.fillText(s.p.name, x + 24, y + 84);
       });
@@ -446,12 +454,8 @@
         row.forEach((p, i) => { g.fillStyle = (i + r) % 2 ? BLK : YEL; g.fillRect(x0 + i * gap + 1, y + 47, gap - 2, 9); });   // 노랑·검정 쿠션 벤치
         g.fillStyle = '#8d8779'; g.fillRect(x0 + 4, y + 60, 6, 12); g.fillRect(x0 + gap * row.length - 10, y + 60, 6, 12);
         row.forEach((p, i) => {
-          const k = r * per + i, x = x0 + i * gap + 7, pant = k % 3 === 0, [up, ph] = breath(n, k, pant);
-          half(g, sprite[k], x, y, up);                                   // 다리는 그대로, 머리·몸이 오르내린다
-          if (pant) {
-            if (ph < -0.4) { g.fillStyle = '#fff'; g.fillRect(x + 32, y + 26, 4, 2); g.fillRect(x + 38, y + 24, 3, 3); }   // 헉헉 입김
-            g.fillStyle = '#4aa8ff'; g.fillRect(x + 42, y + 8 + ((n + k) % 6) * 2, 2, 3);                                   // 땀방울
-          }
+          const k = r * per + i, x = x0 + i * gap + 7;
+          put(g, look[k], k % 3 === 0 ? 'sitpant' : 'sit', n + k * 5, x, y);   // 벤치에 앉아 숨 쉬기, 셋 중 하나는 헐떡이기
           g.fillStyle = ink; g.font = '12px Galmuri11, sans-serif'; g.fillText(p.name, x + 24, y + 70);
         });
       });
@@ -489,6 +493,8 @@
     const looks = `
         <label>머리 모양<select data-c="style">${Pixel.STYLES.map((s, i) => `<option value="${i}"${i == c.style ? ' selected' : ''}>${s}</option>`).join('')}</select></label>
         <label>표정<select data-c="face">${Pixel.FACES.map((s, i) => `<option value="${i}"${i == c.face ? ' selected' : ''}>${s}</option>`).join('')}</select></label>
+        <label>수염<select data-c="beard">${Pixel.BEARDS.map((s, i) => `<option value="${i}"${i == (c.beard || 0) ? ' selected' : ''}>${s}</option>`).join('')}</select></label>
+        <label>동작<select data-c="act">${Pixel.ACTS.map(a => `<option value="${a}"${a === c.act ? ' selected' : ''}>${Pixel.ACTNAME[a]}</option>`).join('')}</select></label>
         <label>머리 색<select data-c="hair">${['검정', '갈색', '금발', '은발', '빨강', '민트'].map((s, i) => `<option value="${i}"${i == c.hair ? ' selected' : ''}>${s}</option>`).join('')}</select></label>
         <label>피부<select data-c="skin">${['밝게', '보통', '그을림', '진하게'].map((s, i) => `<option value="${i}"${i == c.skin ? ' selected' : ''}>${s}</option>`).join('')}</select></label>
         <div class="two"><label>유니폼<input type="color" data-c="kit" value="${esc(c.kit)}"></label><label>등번호<input data-c="num" inputmode="numeric" maxlength="3" value="${esc(c.num)}"></label></div>`;
@@ -502,7 +508,7 @@
       <p class="muted">${meP ? `<b>${esc(meP.name)}</b> 님으로 로그인했어요. 내 카드를 누르면 포지션을 고르고, 아래에서 프로필을 바꿔요. <button class="chip" id="logout">로그아웃</button>` : '내 카드를 누르고 로그인 번호 10자리를 넣으면, 내 포지션과 프로필을 직접 바꿀 수 있어요. 번호는 총무에게 받으세요.'}</p>
       ${squadBoard(all)}${resting.length ? `<h3>쉬는 중 ${resting.length}명</h3><div class="grid">${resting.map(pcard).join('')}</div>` : ''}</section>
     <section class="card" id="player"><h2>${esc(p.name)} <span class="muted">${esc(p.role)}</span>${self ? ' <span class="tag">나</span>' : ''}</h2>
-      <div class="two"><div style="text-align:center"><canvas class="dot" id="me" style="width:120px;height:150px"></canvas><div>No.${esc(c.num)} · ${p.pos.join('·') || '자리 미정'}</div><div class="muted">${esc(p.foot)}${p.rest ? ' · 쉬는 중' : ''}</div>${p.like.length ? `<div class="muted">선호 ♥ ${p.like.join('·')}</div>` : ''}<div class="tel">${TEL ? (telLine(p.id) ? '📞 ' + telLine(p.id) : '<span class="muted">📞 연락처 없음</span>') : '<span class="muted">📞 연락처는 로그인하면 보여요</span>'}</div></div>
+      <div class="two"><div style="text-align:center"><canvas class="dot" id="me" data-pid="${p.id}" style="width:120px;height:150px"></canvas><div><span class="tag">${esc(c.tag || '')}</span></div><div>No.${esc(c.num)} · ${p.pos.join('·') || '자리 미정'}</div><div class="muted">${esc(p.foot)}${p.rest ? ' · 쉬는 중' : ''}</div>${p.like.length ? `<div class="muted">선호 ♥ ${p.like.join('·')}</div>` : ''}<div class="tel">${TEL ? (telLine(p.id) ? '📞 ' + telLine(p.id) : '<span class="muted">📞 연락처 없음</span>') : '<span class="muted">📞 연락처는 로그인하면 보여요</span>'}</div></div>
       <div>${p.say ? `<p>“${esc(p.say)}”</p>` : ''}${edit ? looks : door}</div></div>
       ${self ? `<div class="two"><label>주발<select data-f="foot">${['', '오른발', '왼발', '양발'].map(f => `<option value="${f}"${f === p.foot ? ' selected' : ''}>${f || '안 적음'}</option>`).join('')}</select></label>
         <label>한마디<input data-f="say" maxlength="40" value="${esc(p.say)}" placeholder="예) 왼발의 마법사"></label></div>
@@ -518,11 +524,11 @@
       <label>자리<select id="np">${options(['ST', 'LW', 'RW', 'AM', 'CM', 'DM', 'CB', 'LB', 'RB', 'GK'])}</select></label>
       <button class="btn" id="add">선수 추가</button>
     </section>`;
-    Pixel.draw($('#me'), c); paint(view); lockerPlay($('#team'), all);
+    paint(view); lockerPlay($('#team'), all);
     if ((m || Admin.key()) && !TEL) Prof.tel().then(v => { if (v && !TEL) { TEL = v; if (current === 'squad' && !dlg.open) { const y = scrollY; squad(); scrollTo(0, y); } } });
     view.onchange = e => {
       const t = e.target, k = t.dataset.c;
-      if (k) setProf(p, { [k]: ['style', 'hair', 'skin', 'face'].includes(k) ? +t.value : t.value });
+      if (k) setProf(p, { [k]: ['style', 'hair', 'skin', 'face', 'beard'].includes(k) ? +t.value : t.value });
       else if (t.dataset.f) setProf(p, { [t.dataset.f]: t.value });
       else return;
       squad();
