@@ -164,7 +164,7 @@
       else if (b.id === 'copyTxt') copy(lineText(a.form, qs));
       else if (b.id === 'sendImg') shareAll(lineFiles(a, qs), `부팜FC ${a.form} 1~4쿼터 선발`);
     };
-    draw();
+    draw(); boardPlay(() => qs && [a, qs[quarter], quarter + 1]);
     Sched.mount($('#cal'), { toast, copy }, false);
   }
 
@@ -240,7 +240,7 @@
       <div>
         <section class="card" data-drop="in"><h2>오늘 온 사람 <span class="tag" id="cnt"></span></h2><div class="chips" id="here"></div></section>
         <section class="card" data-drop="in">
-          <label>포메이션<select id="form"></select></label>
+          <label>포메이션 <span class="muted">(누르면 바로 바뀌어요)</span></label><div class="qtabs" id="forms"></div>
           <div class="qtabs">${[0, 1, 2, 3].map(n => `<button class="chip" data-q4="${n}">${n + 1}쿼터</button>`).join('')}</div>
           <canvas class="pitch" id="board"></canvas>
           <p class="muted">온 사람을 누르면 1~4쿼터가 바로 자동 배정돼요. 덜 뛴 사람 먼저, 순서는 랜덤. 이름 옆 숫자는 뛰는 쿼터 수, * 는 원래 자리가 아닌 선수.</p>
@@ -257,16 +257,17 @@
       $('#here').innerHTML = all.filter(p => present.has(p.id)).map(p => `<button class="chip" data-who="${p.id}" aria-pressed="true">${esc(p.name)} <b>${times[p.id] || 0}</b></button>`).join('') || '<span class="muted">아직 없어요. 이름을 골라 주세요.</span>';
       view.querySelectorAll('.pool [data-who]').forEach(b => b.setAttribute('aria-pressed', present.has(b.dataset.who)));
       view.querySelectorAll('[data-q4]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.q4 === quarter));
-      $('#form').innerHTML = `<option value="">코치 추천 (${Coach.advise(q).form})</option>` + Object.keys(Coach.FORMS).map(f => `<option value="${f}"${S.form === f ? ' selected' : ''}>${f}</option>`).join('');
+      $('#forms').innerHTML = `<button class="chip" data-form="auto" aria-pressed="${!Coach.FORMS[S.form]}">코치 추천 (${Coach.advise(q).form})</button>` + Object.keys(Coach.FORMS).map(f => `<button class="chip" data-form="${f}" aria-pressed="${S.form === f}">${f}</button>`).join('');
       drawLineup($('#board'), a, qs[quarter], quarter + 1);
     };
     const set = (id, on) => { on ? present.add(id) : present.delete(id); S.present = [...present]; keep(); draw(); };
-    view.onchange = e => { if (e.target.id === 'form') { S.form = e.target.value; keep(); draw(); } };
+    view.onchange = null;
     view.onclick = e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.adm) adminAct(b.dataset.adm, a, qs, present);
       else if (b.dataset.who) { if (b.dataset.who !== draggedId || Date.now() - draggedAt > 400) set(b.dataset.who, !present.has(b.dataset.who)); }
       else if (b.dataset.q4) { quarter = +b.dataset.q4; draw(); }
+      else if (b.dataset.form) { S.form = b.dataset.form === 'auto' ? '' : b.dataset.form; keep(); draw(); }
       else if (b.id === 'dice') { S.seed = String(Math.random()).slice(2, 10); keep(); draw(); toast('1~4쿼터를 다시 섞었어요'); }
       else if (b.id === 'all' || b.id === 'none') { present.clear(); if (b.id === 'all') all.forEach(p => present.add(p.id)); S.present = [...present]; keep(); draw(); }
       else if (b.id === 'copyTxt') copy([`[부팜FC 선발] ${a.form}`, ...qs.map((x, n) => `${n + 1}쿼터: ` + x.line.map(s => `${s.pos} ${s.p ? s.p.name : '-'}${s.off ? '*' : ''}`).join(' / ') + (x.rest.length ? `\n  쉼: ${x.rest.map(p => p.name).join(', ')}` : ''))].join('\n'));
@@ -299,12 +300,25 @@
       };
       addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end);
     };
-    draw();
+    draw(); boardPlay(() => [a, qs[quarter], quarter + 1]);
     Sched.mount($('#cal'), { toast, copy }, true);
   }
-  function drawLineup(cv, a, quarter, no) {
-    const { line, rest } = quarter;
-    cv.width = 600; cv.height = 890;
+  // 운동장 그림도 늘 움직인다. get 은 지금 보여 줄 [a, 쿼터, 번호] 를 돌려준다
+  let boardTimer = 0;
+  function boardPlay(get) {
+    clearInterval(boardTimer);
+    if (still) return;
+    boardTimer = setInterval(() => {
+      const cv = $('#board'); if (!cv) return clearInterval(boardTimer);
+      const b = cv.getBoundingClientRect(), v = get();
+      if (v && !document.hidden && !dragging && b.bottom > 0 && b.top < innerHeight) drawLineup(cv, ...v, F);
+    }, 140);
+  }
+  const tmpCv = document.createElement('canvas');
+  function drawLineup(cv, a, quarter, no, f) {
+    const { line, rest } = quarter, PER = 10, rowsN = Math.max(1, Math.ceil(rest.length / PER)), H = 840 + rowsN * 92;
+    f = f || 0;
+    if (cv.width !== 600 || cv.height !== H) { cv.width = 600; cv.height = H; }
     const g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
     for (let i = 0; i < 10; i++) { g.fillStyle = i % 2 ? '#2f9e76' : '#2a916c'; g.fillRect(0, i * 80, 600, 80); }
     g.strokeStyle = '#e8fff8'; g.lineWidth = 3;
@@ -313,20 +327,27 @@
     g.fillStyle = '#1b1b1f'; g.fillRect(0, 0, 600, 40);
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#f7b520'; g.font = 'bold 22px Galmuri11, sans-serif';
     g.fillText(`부팜 FC  ${no}쿼터  ·  ${a.form}  ·  ${a.weather || q.weather}`, 300, 21);
-    for (const s of line) {
+    line.forEach((s, i) => {
       const x = s.x * 6, y = 40 + s.y * 7.5;
-      if (s.p) { const d = document.createElement('canvas'); Pixel.draw(d, charOf(s.p)); g.drawImage(d, x - 36, y - 64, 72, 90); }
+      if (s.p) { const c = charOf(s.p); Pixel.draw(tmpCv, c, { act: c.act, f: (f + i * 5) % 12 }); g.drawImage(tmpCv, x - 36, y - 64, 72, 90); }
       g.fillStyle = '#1b1b1f'; g.fillRect(x - 46, y + 26, 92, 24);
       g.fillStyle = '#fff'; g.font = '15px Galmuri11, sans-serif'; g.fillText(`${s.pos} ${s.p ? s.p.name : '빈자리'}${s.off ? '*' : ''}`, x, y + 39);
-    }
-    // 아래 칸: 쉬는 사람
-    g.fillStyle = '#1b1b1f'; g.fillRect(0, 800, 600, 90);
-    g.fillStyle = '#fff'; g.font = '15px Galmuri11, sans-serif';
-    const rows = ['']; (rest.length ? '쉼: ' + rest.map(p => p.name).join(', ') : '쉬는 사람 없음').split(' ').forEach(w => {
-      const t = (rows[rows.length - 1] + ' ' + w).trim();
-      g.measureText(t).width > 570 ? rows.push(w) : rows[rows.length - 1] = t;
     });
-    rows.slice(0, 4).forEach((t, i) => g.fillText(i === 3 && rows.length > 4 ? t + ' …' : t, 300, 816 + i * 20));
+    // 아래 칸: 쉬는 사람은 벤치에 앉아 있다
+    g.fillStyle = '#3a2f24'; g.fillRect(0, 800, 600, H - 800);
+    g.fillStyle = '#1b1b1f'; g.fillRect(0, 800, 600, 30);
+    g.fillStyle = '#f7b520'; g.font = 'bold 16px Galmuri11, sans-serif'; g.fillText(rest.length ? `🪑 벤치 · 쉬는 사람 ${rest.length}명` : '🪑 벤치 · 쉬는 사람 없음', 300, 816);
+    for (let r = 0; r < rowsN; r++) {
+      const row = rest.slice(r * PER, r * PER + PER), y = 838 + r * 92, W = Math.max(row.length, 3) * 58, x0 = 300 - row.length * 29;
+      g.fillStyle = '#1b1b1f'; g.fillRect(300 - W / 2 - 2, y + 44, W + 4, 12);
+      g.fillStyle = '#f7b520'; g.fillRect(300 - W / 2, y + 46, W, 8);
+      g.fillStyle = '#1b1b1f'; g.fillRect(300 - W / 2 + 6, y + 56, 6, 12); g.fillRect(300 + W / 2 - 12, y + 56, 6, 12);
+      row.forEach((p, i) => {
+        const k = r * PER + i, x = x0 + i * 58;
+        Pixel.draw(tmpCv, charOf(p), { act: k % 3 === 1 ? 'sitpant' : 'sit', f: (f + k * 5) % 12 }); g.drawImage(tmpCv, x + 5, y);
+        g.fillStyle = '#fff'; g.font = '12px Galmuri11, sans-serif'; g.fillText(p.name, x + 29, y + 76);
+      });
+    }
   }
 
   // ---------- 전술 GIF ----------
